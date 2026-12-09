@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142b3b"><meta name="description" content="Offline-first mobile sales and credit tracker for M&S Goods">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>M&S Salesman</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="mobile-header"><div class="brand-mark">MS</div><div><b>M&S GOODS</b><small>SALESMAN APP</small></div><span id="connectionState" class="connection"><i></i> Offline ready</span></header>
+  <main class="mobile-main">
+    <section class="screen active" id="screen-home">
+      <div class="page-heading"><div><p class="eyebrow">DAILY ROUTE</p><h1>Today's overview</h1><p id="todayText" class="muted"></p></div><span id="dayState" class="day-state">Day not started</span></div>
+      <div id="startPanel" class="surface start-panel"><h2>Start your day</h2><p>Enter opening cash, then start recording shop visits and sales.</p><label>Opening cash (Rs.)<input id="openingCash" type="number" min="0" step="0.01" value="0"></label><button class="primary-btn" id="startDayBtn">Start day</button></div>
+      <div class="mobile-metrics"><div class="surface"><small>Sales value</small><strong id="todaySales">Rs. 0</strong><span id="todayPacks">0 packs</span></div><div class="surface"><small>Cash received</small><strong id="todayCash">Rs. 0</strong><span>Including collections</span></div><div class="surface"><small>New credit</small><strong id="todayCredit">Rs. 0</strong><span>Unpaid sale balance</span></div><div class="surface"><small>Expenses</small><strong id="todayExpenses">Rs. 0</strong><span>Today's spending</span></div></div>
+      <div class="surface action-surface"><div class="surface-heading"><div><h2>Quick actions</h2><p class="muted">Record activity while you are at the shop.</p></div></div><div class="quick-grid"><button data-screen="sale" class="quick-action"><span>＋</span><b>New sale</b><small>Shop order</small></button><button data-screen="credit" class="quick-action"><span>Rs</span><b>Collect payment</b><small>Udhaar recovery</small></button><button data-screen="expense" class="quick-action"><span>−</span><b>Add expense</b><small>Petrol / food</small></button><button data-screen="shops" class="quick-action"><span>⌖</span><b>Shop list</b><small>Customers</small></button></div></div>
+      <div class="surface alert-surface"><div class="surface-heading"><div><h2>Credit reminders</h2><p class="muted">Accounts older than <b id="alertDaysLabel">6</b> days</p></div><button class="link-btn" data-screen="credit">See all</button></div><div id="homeOverdue" class="list-stack"></div></div>
+      <div class="surface end-panel"><div><h2>Finish your route</h2><p class="muted">Close the day and create a transfer file for the Maker laptop.</p></div><button class="secondary-btn" id="endDayBtn">End day & review</button><div id="endSummary" class="end-summary hidden"></div><button id="exportDayBtn" class="primary-btn hidden">Export day file</button></div>
+    </section>
+
+    <section class="screen" id="screen-sale">
+      <div class="page-heading"><div><p class="eyebrow">TRANSACTION</p><h1>New sale</h1><p class="muted">Record a bundle sold to a shop.</p></div></div>
+      <form class="surface form-surface" id="saleForm">
+        <label>Shop / customer<input id="shopName" list="shopList" placeholder="Search or add shop name" required><datalist id="shopList"></datalist></label>
+        <label>Product<input id="productName" value="Wah Wah Nimko (Rs. 20 MRP)" readonly></label>
+        <div class="form-row"><label>Big packs<input id="saleQty" type="number" min="1" step="1" value="1" required></label><label>Rate per pack (Rs.)<input id="saleRate" type="number" min="0" step="0.01" value="350" required></label></div>
+        <div class="sale-total"><span>Total sale value</span><b id="saleTotal">Rs. 350.00</b></div>
+        <label>Amount received now (Rs.)<input id="amountReceived" type="number" min="0" step="0.01" value="350" required></label>
+        <div class="payment-hint" id="paymentHint">Fully paid sale</div>
+        <div class="location-row"><div><b>Shop location</b><small id="locationStatus">Optional. Capture GPS when available.</small></div><button type="button" class="outline-btn" id="captureLocationBtn">Capture GPS</button></div>
+        <input id="gpsLat" type="hidden"><input id="gpsLng" type="hidden"><input id="gpsAccuracy" type="hidden">
+        <label>Note (optional)<input id="saleNote" placeholder="Order details"></label>
+        <button class="primary-btn" type="submit">Save sale</button>
+      </form>
+    </section>
+
+    <section class="screen" id="screen-credit">
+      <div class="page-heading"><div><p class="eyebrow">RECEIVABLES</p><h1>Udhaar khata</h1><p class="muted">Track unpaid balances and collections.</p></div></div>
+      <div class="surface credit-total"><small>Total outstanding</small><strong id="totalOutstanding">Rs. 0</strong><span id="overdueCount">0 overdue accounts</span></div>
+      <form class="surface form-surface compact-form" id="collectionForm"><h2>Record payment received</h2><label>Shop / customer<select id="collectionShop" required><option value="">Select customer</option></select></label><label>Amount received (Rs.)<input id="collectionAmount" type="number" min="0.01" step="0.01" required></label><button class="primary-btn" type="submit">Save collection</button></form>
+      <div class="surface"><div class="surface-heading"><div><h2>Open balances</h2><p class="muted">Oldest unpaid sale determines age.</p></div></div><div id="creditList" class="list-stack"></div></div>
+    </section>
+
+    <section class="screen" id="screen-expense">
+      <div class="page-heading"><div><p class="eyebrow">CASH CONTROL</p><h1>Add expense</h1><p class="muted">Record route and daily operating costs.</p></div></div>
+      <form class="surface form-surface" id="expenseForm"><label>Category<select id="expenseCategory"><option>Petrol / fuel</option><option>Transport</option><option>Food / tea</option><option>Labour</option><option>Phone / internet</option><option>Other</option></select></label><label>Amount (Rs.)<input id="expenseAmount" type="number" min="0.01" step="0.01" required></label><label>Description<input id="expenseDescription" placeholder="What did you spend on?"></label><button class="primary-btn" type="submit">Save expense</button></form>
+      <div class="surface"><div class="surface-heading"><h2>Today's expenses</h2></div><div id="expenseList" class="list-stack"></div></div>
+    </section>
+
+    <section class="screen" id="screen-shops">
+      <div class="page-heading"><div><p class="eyebrow">CUSTOMERS</p><h1>Shop directory</h1><p class="muted">Your saved shops and their current balance.</p></div></div>
+      <form class="surface form-surface compact-form" id="shopForm"><label>Shop name<input id="newShopName" placeholder="Enter shop name" required></label><label>Contact / area (optional)<input id="newShopMeta" placeholder="Phone or area"></label><button class="primary-btn" type="submit">Add shop</button></form>
+      <div class="surface"><div id="shopDirectory" class="list-stack"></div></div>
+    </section>
+
+    <section class="screen" id="screen-settings">
+      <div class="page-heading"><div><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p class="muted">Local device configuration.</p></div></div>
+      <form class="surface form-surface" id="settingsForm"><label>Default selling rate (Rs.)<input id="defaultRate" type="number" min="0" step="0.01" value="350"></label><label>Credit alert after (days)<input id="creditDays" type="number" min="1" step="1" value="6"></label><label>Device / salesman name<input id="deviceName" value="Salesman Phone"></label><button class="primary-btn" type="submit">Save settings</button></form>
+      <div class="surface"><h2>Data safety</h2><p class="muted">Your records are stored on this phone. Export each completed day and send the JSON file to the Maker laptop through WhatsApp.</p><button class="secondary-btn" id="exportAllBtn">Export all mobile records</button><p class="tiny-note">Do not clear browser data or uninstall the app before exporting a backup.</p></div>
+    </section>
+  </main>
+  <nav class="bottom-nav"><button class="active" data-screen="home"><span>⌂</span><small>Home</small></button><button data-screen="sale"><span>＋</span><small>Sale</small></button><button data-screen="credit"><span>◷</span><small>Udhaar</small></button><button data-screen="expense"><span>−</span><small>Expense</small></button><button data-screen="settings"><span>⚙</span><small>Settings</small></button></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

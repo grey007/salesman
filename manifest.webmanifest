@@ -1,0 +1,11 @@
+{
+  "name": "M&S Goods Salesman",
+  "short_name": "M&S Sales",
+  "description": "Offline-first shop sales, expenses and credit tracker",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f6",
+  "theme_color": "#142b3b",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
