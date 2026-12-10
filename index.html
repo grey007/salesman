@@ -1,0 +1,122 @@
+<!-- ... (head aur header same rahenge) ... -->
+
+<main class="mobile-main">
+  <!-- Home Screen (Same as before) -->
+  <section id="screen-home" class="screen active">
+    <!-- ... (Start Day / Summary section same) ... -->
+    
+    <!-- Quick Actions -->
+    <div class="surface">
+      <div class="surface-heading">
+        <h2>Quick actions</h2>
+      </div>
+      <div class="quick-grid">
+        <button class="quick-action" data-screen="sale">
+          <span>＋</span>
+          <b>New sale</b>
+          <small>Shop order</small>
+        </button>
+        <button class="quick-action" data-screen="credit">
+          <span>Rs</span>
+          <b>Collect payment</b>
+          <small>Udhaar recovery</small>
+        </button>
+        <button class="quick-action" data-screen="expense">
+          <span>−</span>
+          <b>Add expense</b>
+          <small>Petrol / food</small>
+        </button>
+        <button class="quick-action" data-screen="shops">
+          <span>⌖</span>
+          <b>Shop list</b>
+          <small>Customers</small>
+        </button>
+      </div>
+    </div>
+
+    <!-- NEW: Today's Sales List (Live View) -->
+    <div class="surface">
+      <div class="surface-heading">
+        <h2>Today's Sales Log</h2>
+        <button class="link-btn" onclick="document.querySelector('[data-screen=\'sale\']').click()">+ Add</button>
+      </div>
+      <div id="todaySalesList" class="list-stack">
+        <div class="empty-state">No sales recorded yet today.</div>
+      </div>
+    </div>
+
+    <!-- Credit Reminders & End Day (Same as before) -->
+    <div class="surface">
+       <div class="surface-heading"><h2>Credit reminders</h2><small id="alertDaysLabel">6</small></div>
+       <div id="homeOverdue" class="list-stack"></div>
+    </div>
+    
+    <div class="surface end-panel">
+      <p>Finish your route</p>
+      <button id="endDayBtn" class="secondary-btn" disabled>End day & review</button>
+      <button id="exportDayBtn" class="outline-btn hidden" style="margin-top:8px">Export day file</button>
+      <div id="endSummary" class="end-summary hidden"></div>
+    </div>
+  </section>
+
+  <!-- Sale Screen (Updated with better Location UI) -->
+  <section id="screen-sale" class="screen">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">TRANSACTION</p>
+        <h1 id="saleFormTitle">New sale</h1>
+      </div>
+    </div>
+    
+    <form id="saleForm" class="surface form-surface">
+      <input type="hidden" id="editSaleId" value=""> <!-- Hidden ID for editing -->
+      
+      <label>Shop / customer <input type="text" id="shopName" list="shopList" required autocomplete="off"></label>
+      <datalist id="shopList"></datalist>
+      
+      <div class="form-row">
+        <label>Big packs <input type="number" id="saleQty" inputmode="numeric" min="1" value="1" required></label>
+        <label>Rate per pack <input type="number" id="saleRate" inputmode="decimal" step="1" required></label>
+      </div>
+      
+      <div class="sale-total">
+        <span>Total sale value</span>
+        <b id="saleTotal">Rs. 0</b>
+      </div>
+      
+      <label>Amount received now (Rs.) <input type="number" id="amountReceived" inputmode="decimal" step="1"></label>
+      <div id="paymentHint" class="payment-hint">Fully paid sale</div>
+
+      <!-- Improved Location UI -->
+      <div class="location-row" id="locationBox">
+        <div>
+          <b id="locationStatus">Optional. Capture GPS when available.</b>
+          <small id="locationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
+        </div>
+        <button type="button" id="captureLocationBtn" class="outline-btn">⌖ GPS</button>
+      </div>
+      <input type="hidden" id="gpsLat">
+      <input type="hidden" id="gpsLng">
+      <input type="hidden" id="gpsAccuracy">
+
+      <label>Note (optional) <input type="text" id="saleNote" placeholder="Route, order reference"></label>
+      
+      <div class="button-row" style="display:flex; gap:10px; margin-top:15px;">
+        <button type="submit" class="primary-btn" id="saveSaleBtn" style="flex:2">Save sale</button>
+        <button type="button" id="cancelEditBtn" class="secondary-btn hidden" style="flex:1; background:#64748b;">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ... (Credit, Expense, Shops, Settings screens remain same) ... -->
+  
+  <nav class="bottom-nav">
+    <button data-screen="home" class="active"><span>⌂</span><small>Home</small></button>
+    <button data-screen="sale"><span>＋</span><small>Sale</small></button>
+    <button data-screen="credit"><span>◷</span><small>Udhaar</small></button>
+    <button data-screen="expense"><span>−</span><small>Expense</small></button>
+    <button data-screen="settings"><span>⚙</span><small>Settings</small></button>
+  </nav>
+  <div id="toast" class="toast"></div>
+</main>
+<script src="app.js"></script>
