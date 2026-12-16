@@ -1,14 +1,24 @@
 'use strict';
 
 /* ============================================================
-   MS Goods — Salesman PWA
+   MS Goods — Salesman PWA (v3)
+   Features:
+   - Future / Tomorrow Order Reminders (Order Book)
+   - Tap sale row -> Sale Detail + Google Maps link
+   - Clean shop names + cascade rename
+   - Clean Supplier/Manufacturer Report (Printable HTML + CSV)
    ============================================================ */
 
 const $ = id => document.getElementById(id);
 
-/** Local-date YYYY-MM-DD (avoids UTC rollover bug). */
 const today = () => {
   const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const tomorrow = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
@@ -18,8 +28,10 @@ const money = n =>
 const makeId = prefix =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
+const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim();
+
 const freshState = () => ({
-  version: 2,
+  version: 3,
   settings: {
     defaultRate: 350,
     creditDays: 6,
@@ -30,6 +42,7 @@ const freshState = () => ({
   sales: [],
   payments: [],
   expenses: [],
+  orders: [],
   sessions: [],
   activeSession: null,
   lastClosedSessionId: null
@@ -39,6 +52,7 @@ let state = freshState();
 let db;
 let receivedManually = false;
 let toastTimer;
+let currentDetailSaleId = null;
 
 /* ============================================================
    Helpers
@@ -61,7 +75,7 @@ function toast(message, error = false) {
 }
 
 /* ============================================================
-   Persistence — IndexedDB with localStorage fallback
+   Persistence
    ============================================================ */
 
 function openDb() {
@@ -77,13 +91,12 @@ function openDb() {
   });
 }
 
-/** Deep-ish merge so future settings keys don't wipe saved ones. */
 function migrateState(saved) {
   const base = freshState();
   if (!saved || typeof saved !== 'object') return base;
   const merged = { ...base, ...saved };
   merged.settings = { ...base.settings, ...(saved.settings || {}) };
-  for (const key of ['shops', 'sales', 'payments', 'expenses', 'sessions']) {
+  for (const key of ['shops', 'sales', 'payments', 'expenses', 'orders', 'sessions']) {
     if (!Array.isArray(merged[key])) merged[key] = [];
   }
   merged.version = base.version;
@@ -166,31 +179,52 @@ function daysOld(d) {
 }
 
 /* ============================================================
-   Shops
+   Shops (clean name normalization + cascade rename)
    ============================================================ */
 
 function ensureShop(name, meta = '') {
-  const clean = String(name || '').trim();
+  const clean = cleanName(name);
   if (!clean) throw new Error('Enter a shop name.');
-  let s = state.shops.find(x => x.name.toLowerCase() === clean.toLowerCase());
+  let s = state.shops.find(x => cleanName(x.name).toLowerCase() === clean.toLowerCase());
   if (!s) {
-    s = { id: makeId('shop'), name: clean, meta, createdAt: new Date().toISOString() };
+    s = { id: makeId('shop'), name: clean, meta: cleanName(meta), createdAt: new Date().toISOString() };
     state.shops.push(s);
   } else if (meta && !s.meta) {
-    s.meta = meta;
+    s.meta = cleanName(meta);
   }
   return s;
 }
 
+function renameShopCascade(shopId, newName, newMeta) {
+  const shop = state.shops.find(x => x.id === shopId);
+  if (!shop) return;
+  const cleaned = cleanName(newName);
+  if (!cleaned) throw new Error('Shop name cannot be empty.');
+
+  // Prevent duplicate name
+  const dup = state.shops.find(
+    x => x.id !== shopId && cleanName(x.name).toLowerCase() === cleaned.toLowerCase()
+  );
+  if (dup) throw new Error(`Another shop already named "${dup.name}".`);
+
+  shop.name = cleaned;
+  if (newMeta !== undefined) shop.meta = cleanName(newMeta);
+
+  // Cascade updated name to all transactions linked by shopId
+  for (const s of state.sales) if (s.shopId === shopId) s.shopName = cleaned;
+  for (const p of state.payments) if (p.shopId === shopId) p.shopName = cleaned;
+  for (const o of state.orders) if (o.shopId === shopId) o.shopName = cleaned;
+}
+
 /* ============================================================
-   Balances — FIFO payment application, keyed by shopId
+   Balances — FIFO keyed by shopId
    ============================================================ */
 
 function balances() {
   const grouped = new Map();
 
   const keyFor = (row) =>
-    row.shopId ? `id:${row.shopId}` : `name:${String(row.shopName || 'unknown').trim().toLowerCase()}`;
+    row.shopId ? `id:${row.shopId}` : `name:${cleanName(row.shopName || 'unknown').toLowerCase()}`;
 
   for (const sale of state.sales) {
     const credit = Number(sale.creditAmount || 0);
@@ -236,6 +270,17 @@ function todayRows(list) {
   return list.filter(x => x.date === today());
 }
 
+function pendingOrders() {
+  return (state.orders || []).filter(o => o.status === 'pending');
+}
+
+function dueOrdersTodayOrOverdue() {
+  const t = today();
+  return pendingOrders()
+    .filter(o => o.dueDate <= t)
+    .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+}
+
 /* ============================================================
    Render — Home
    ============================================================ */
@@ -274,7 +319,23 @@ function renderHome() {
     reopenBtn.classList.toggle('hidden', !(state.lastClosedSessionId && !active));
   }
 
-  // Today's sales log
+  // Home Orders (due today / overdue)
+  const dueOrders = dueOrdersTodayOrOverdue();
+  const ordersEl = $('homeOrdersList');
+  if (ordersEl) {
+    ordersEl.innerHTML = dueOrders.length
+      ? dueOrders.map(o => `
+        <div class="list-row alert" onclick="window.openOrderInSale('${o.id}')" style="cursor:pointer;">
+          <div>
+            <b>${escapeHtml(o.shopName)}</b>
+            <small>Due ${dateText(o.dueDate)} · ${o.quantity || 0} packs ${o.note ? '· ' + escapeHtml(o.note) : ''}</small>
+          </div>
+          <span class="tag red">DELIVER</span>
+        </div>`).join('')
+      : '<div class="empty-state">No pending future orders due today.</div>';
+  }
+
+  // Today's sales log (tap row -> detail)
   const listContainer = $('todaySalesList');
   if (sales.length === 0) {
     listContainer.innerHTML = '<div class="empty-state">No sales recorded yet today.</div>';
@@ -287,7 +348,7 @@ function renderHome() {
       const typeTxt = s.paymentType === 'cash' ? 'CASH'
         : (s.paymentType === 'credit' ? 'CREDIT' : 'PARTIAL');
       return `
-      <div class="list-row">
+      <div class="list-row" onclick="window.openSaleDetail('${s.id}')" style="cursor:pointer;">
         <div style="flex:1">
           <b>${escapeHtml(s.shopName)}</b>
           <small>${s.quantity} packs · ${timeText(s.createdAt)} ${hasLoc}</small>
@@ -296,15 +357,14 @@ function renderHome() {
           <strong>${money(s.totalAmount)}</strong>
           <div style="display:flex; gap:5px; align-items:center;">
             <span class="${type}" style="font-size:7px">${typeTxt}</span>
-            <button onclick="window.editSale('${s.id}')" style="background:none; border:none; color:var(--teal); font-size:10px; font-weight:bold; cursor:pointer; padding:2px;">EDIT</button>
-            <button onclick="window.deleteSale('${s.id}')" style="background:none; border:none; color:var(--red); font-size:10px; font-weight:bold; cursor:pointer; padding:2px;">DEL</button>
+            <button onclick="event.stopPropagation();window.editSale('${s.id}')" style="background:none; border:none; color:var(--teal); font-size:10px; font-weight:bold; cursor:pointer; padding:2px;">EDIT</button>
+            <button onclick="event.stopPropagation();window.deleteSale('${s.id}')" style="background:none; border:none; color:var(--red); font-size:10px; font-weight:bold; cursor:pointer; padding:2px;">DEL</button>
           </div>
         </div>
       </div>`;
     }).join('');
   }
 
-  // Overdue
   const alerts = balances().filter(x => x.age >= Number(state.settings.creditDays || 6));
   $('homeOverdue').innerHTML = alerts.length
     ? alerts.map(x => `
@@ -314,6 +374,222 @@ function renderHome() {
       </div>`).join('')
     : '<div class="empty-state">No overdue balances at the moment.</div>';
 }
+
+/* ============================================================
+   Sale Detail + Google Maps
+   ============================================================ */
+
+window.openSaleDetail = function (id) {
+  const sale = state.sales.find(x => x.id === id);
+  if (!sale) return toast('Sale not found', true);
+  currentDetailSaleId = id;
+
+  $('detailShopName').textContent = sale.shopName || 'Shop';
+
+  const mapsUrl = sale.latitude && sale.longitude
+    ? `https://www.google.com/maps/search/?api=1&query=${sale.latitude},${sale.longitude}`
+    : null;
+
+  $('saleDetailBody').innerHTML = `
+    <div class="detail-grid">
+      <div><small>Date</small><b>${dateText(sale.date)} · ${timeText(sale.createdAt)}</b></div>
+      <div><small>Product</small><b>${escapeHtml(sale.productName || state.settings.productName)}</b></div>
+      <div><small>Packs</small><b>${sale.quantity} packs</b></div>
+      <div><small>Rate</small><b>${money(sale.unitPrice)}</b></div>
+      <div><small>Total</small><b>${money(sale.totalAmount)}</b></div>
+      <div><small>Payment</small><b>${(sale.paymentType || '').toUpperCase()}</b></div>
+      <div><small>Cash received</small><b>${money(sale.cashAmount)}</b></div>
+      <div><small>Udhaar / Credit</small><b style="color:${Number(sale.creditAmount) > 0 ? 'var(--red)' : 'var(--green)'}">${money(sale.creditAmount)}</b></div>
+    </div>
+    ${sale.note ? `<p class="tiny-note" style="margin-top:10px"><b>Note:</b> ${escapeHtml(sale.note)}</p>` : ''}
+  `;
+
+  $('detailLocationCard').innerHTML = sale.latitude && sale.longitude
+    ? `
+      <div class="surface-heading"><h2>Shop Location</h2></div>
+      <p class="tiny-note" style="margin-bottom:10px; font-family:monospace;">
+        ${Number(sale.latitude).toFixed(5)}, ${Number(sale.longitude).toFixed(5)}
+        ${sale.accuracy ? `(±${Math.round(sale.accuracy)} m)` : ''}
+      </p>
+      <a href="${mapsUrl}" target="_blank" rel="noopener" class="primary-btn" style="display:block; text-align:center; text-decoration:none; margin-bottom:8px;">
+        📍 Open Shop Location in Google Maps
+      </a>
+      <button type="button" class="outline-btn" style="width:100%" onclick="window.refreshSaleLocation()">Update GPS Location</button>
+    `
+    : `
+      <div class="surface-heading"><h2>Shop Location</h2></div>
+      <p class="tiny-note" style="margin-bottom:10px">Is sale ke liye GPS save nahi hai.</p>
+      <button type="button" class="primary-btn" onclick="window.refreshSaleLocation()">⌖ Capture Location Now</button>
+    `;
+
+  showScreen('sale-detail');
+};
+
+window.refreshSaleLocation = function () {
+  const sale = state.sales.find(x => x.id === currentDetailSaleId);
+  if (!sale) return;
+  if (!navigator.geolocation) return toast('GPS not supported.', true);
+  toast('Getting GPS location…');
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      sale.latitude = pos.coords.latitude;
+      sale.longitude = pos.coords.longitude;
+      sale.accuracy = pos.coords.accuracy;
+      if (await saveState()) {
+        toast('Location saved for this sale.');
+        window.openSaleDetail(sale.id);
+        renderHome();
+      }
+    },
+    err => toast(err.message || 'Could not capture GPS.', true),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+  );
+};
+
+$('detailEditBtn').addEventListener('click', () => {
+  if (currentDetailSaleId) window.editSale(currentDetailSaleId);
+});
+
+$('detailDeleteBtn').addEventListener('click', () => {
+  if (currentDetailSaleId) window.deleteSale(currentDetailSaleId);
+});
+
+/* ============================================================
+   Render — Orders / Reminders
+   ============================================================ */
+
+function renderOrders() {
+  const all = state.orders || [];
+  const t = today();
+
+  const due = all.filter(o => o.status === 'pending' && o.dueDate <= t)
+    .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+  const upcoming = all.filter(o => o.status === 'pending' && o.dueDate > t)
+    .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+  const done = all.filter(o => o.status !== 'pending')
+    .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate))).slice(0, 30);
+
+  const orderRow = (o, isDone = false) => `
+    <div class="list-row ${!isDone && o.dueDate <= t ? 'alert' : ''}">
+      <div style="flex:1">
+        <b>${escapeHtml(o.shopName)}</b>
+        <small>Due ${dateText(o.dueDate)} · ${o.quantity || 0} packs ${o.unitPrice ? '@ ' + money(o.unitPrice) : ''}</small>
+        ${o.note ? `<small>📝 ${escapeHtml(o.note)}</small>` : ''}
+      </div>
+      <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end;">
+        ${!isDone ? `
+          <button onclick="window.openOrderInSale('${o.id}')" style="background:var(--teal); color:white; border:none; border-radius:6px; padding:5px 8px; font-size:9px; font-weight:800;">DELIVER</button>
+          <button onclick="window.markOrderDone('${o.id}')" style="background:none; border:none; color:var(--muted); font-size:9px; font-weight:700;">Mark Done</button>
+        ` : `<span class="tag ${o.status === 'done' ? 'green' : ''}">${(o.status || '').toUpperCase()}</span>`}
+        <button onclick="window.deleteOrder('${o.id}')" style="background:none; border:none; color:var(--red); font-size:9px; font-weight:700;">Delete</button>
+      </div>
+    </div>
+  `;
+
+  $('ordersDueList').innerHTML = due.length
+    ? due.map(o => orderRow(o, false)).join('')
+    : '<div class="empty-state">No orders due today or overdue.</div>';
+
+  $('ordersUpcomingList').innerHTML = upcoming.length
+    ? upcoming.map(o => orderRow(o, false)).join('')
+    : '<div class="empty-state">No upcoming orders.</div>';
+
+  $('ordersDoneList').innerHTML = done.length
+    ? done.map(o => orderRow(o, true)).join('')
+    : '<div class="empty-state">No completed orders yet.</div>';
+
+  // Populate datalist for orders
+  const dl = $('shopListOrders');
+  if (dl) {
+    dl.innerHTML = state.shops
+      .map(s => `<option value="${escapeHtml(s.name)}"></option>`)
+      .join('');
+  }
+}
+
+window.openOrderInSale = function (orderId) {
+  const order = state.orders.find(x => x.id === orderId);
+  if (!order) return toast('Order not found', true);
+  if (!requireDay()) return;
+
+  resetSaleForm();
+  $('shopName').value = order.shopName;
+  $('saleQty').value = order.quantity || 1;
+  $('saleRate').value = order.unitPrice || state.settings.defaultRate;
+  $('saleNote').value = order.note ? `Order (${order.dueDate}): ${order.note}` : `Order (${order.dueDate})`;
+  $('convertingOrderId').value = order.id;
+  receivedManually = false;
+  updateSaleTotal();
+
+  const banner = $('convertingOrderBanner');
+  if (banner) {
+    banner.textContent = `Delivering saved order for ${order.shopName} (due ${dateText(order.dueDate)})`;
+    banner.classList.remove('hidden');
+  }
+
+  $('saleFormTitle').textContent = 'Deliver Order';
+  showScreen('sale');
+};
+
+window.markOrderDone = async function (id) {
+  const o = state.orders.find(x => x.id === id);
+  if (!o) return;
+  o.status = 'done';
+  o.completedAt = new Date().toISOString();
+  if (await saveState()) {
+    toast('Order marked done.');
+    renderOrders();
+    renderHome();
+  }
+};
+
+window.deleteOrder = async function (id) {
+  const o = state.orders.find(x => x.id === id);
+  if (!o) return;
+  if (!confirm(`Delete reminder for ${o.shopName}?`)) return;
+  state.orders = state.orders.filter(x => x.id !== id);
+  if (await saveState()) {
+    toast('Order reminder deleted.');
+    renderOrders();
+    renderHome();
+  }
+};
+
+$('orderForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const shop = ensureShop($('orderShopName').value);
+    const dueDate = $('orderDueDate').value || tomorrow();
+    const quantity = Math.max(1, Math.floor(Number($('orderQty').value) || 1));
+    const unitPrice = Math.max(0, Number($('orderRate').value || state.settings.defaultRate));
+    const note = cleanName($('orderNote').value);
+
+    state.orders.push({
+      id: makeId('order'),
+      shopId: shop.id,
+      shopName: shop.name,
+      dueDate,
+      quantity,
+      unitPrice,
+      totalAmount: Math.round(quantity * unitPrice * 100) / 100,
+      note,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      sessionId: activeSession()?.id || null
+    });
+
+    if (await saveState()) {
+      toast(`Order saved for ${dateText(dueDate)}.`);
+      $('orderForm').reset();
+      $('orderDueDate').value = tomorrow();
+      $('orderRate').value = state.settings.defaultRate;
+      renderOrders();
+      renderHome();
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 /* ============================================================
    Render — Credit / Udhaar
@@ -339,7 +615,6 @@ function renderCredit() {
       </div>`).join('')
     : '<div class="empty-state">No customer credit outstanding.</div>';
 
-  // Today's collections
   const collections = todayRows(state.payments)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const collEl = $('todayCollectionsList');
@@ -378,7 +653,7 @@ function renderExpenses() {
 }
 
 /* ============================================================
-   Render — Shops
+   Render — Shops (with inline rename/edit)
    ============================================================ */
 
 function renderShops() {
@@ -389,15 +664,42 @@ function renderShops() {
         const bal = bals.find(y => y.shopId === x.id);
         return `
         <div class="list-row">
-          <div><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.meta || 'Customer')}</small></div>
-          <div style="text-align:right">
+          <div style="flex:1">
+            <b>${escapeHtml(x.name)}</b>
+            <small>${escapeHtml(x.meta || 'Customer')}</small>
+          </div>
+          <div style="text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
             <strong>${money(bal?.outstanding || 0)}</strong>
-            <small>outstanding</small>
+            <div style="display:flex; gap:6px;">
+              <button onclick="window.editShopName('${x.id}')" style="background:none; border:none; color:var(--teal); font-size:10px; font-weight:bold; cursor:pointer;">EDIT</button>
+            </div>
           </div>
         </div>`;
       }).join('')
     : '<div class="empty-state">No shops saved yet.</div>';
 }
+
+window.editShopName = async function (shopId) {
+  const shop = state.shops.find(x => x.id === shopId);
+  if (!shop) return;
+  const newName = prompt('Shop name (fix spelling / clean name):', shop.name);
+  if (newName === null) return;
+  const newMeta = prompt('Meta (area / owner / phone):', shop.meta || '');
+  if (newMeta === null) return;
+
+  try {
+    renameShopCascade(shopId, newName, newMeta);
+    if (await saveState()) {
+      toast('Shop updated everywhere.');
+      renderShops();
+      renderShopInputs();
+      renderHome();
+      renderCredit();
+    }
+  } catch (err) {
+    toast(err.message, true);
+  }
+};
 
 /* ============================================================
    Render — Settings
@@ -446,6 +748,8 @@ function showScreen(name) {
   if (name === 'credit') renderCredit();
   if (name === 'expense') renderExpenses();
   if (name === 'shops') renderShops();
+  if (name === 'orders') renderOrders();
+  if (name === 'report') renderReportScreen();
   if (name === 'settings') renderSettings();
 }
 
@@ -503,7 +807,7 @@ function showLocation(lat, lng, acc) {
   const mapLink = $('locationMapLink');
   if (mapLink) {
     mapLink.style.display = 'inline-block';
-    mapLink.href = `https://www.google.com/maps?q=${lat},${lng}`;
+    mapLink.href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
   }
   $('locationBox').style.borderColor = 'var(--teal)';
   $('locationBox').style.background = '#f0fdfa';
@@ -512,9 +816,12 @@ function showLocation(lat, lng, acc) {
 function resetSaleForm() {
   $('saleForm').reset();
   $('editSaleId').value = '';
+  $('convertingOrderId').value = '';
   $('saleFormTitle').textContent = 'New sale';
   $('saveSaleBtn').textContent = 'Save sale';
   $('cancelEditBtn').classList.add('hidden');
+  const banner = $('convertingOrderBanner');
+  if (banner) banner.classList.add('hidden');
   receivedManually = false;
   clearLocation();
   $('saleRate').value = state.settings.defaultRate;
@@ -523,7 +830,7 @@ function resetSaleForm() {
 }
 
 /* ============================================================
-   Global actions (called from inline onclick)
+   Global actions
    ============================================================ */
 
 window.editSale = function (id) {
@@ -531,6 +838,7 @@ window.editSale = function (id) {
   if (!sale) return toast('Sale not found', true);
 
   $('editSaleId').value = sale.id;
+  $('convertingOrderId').value = '';
   $('shopName').value = sale.shopName;
   $('saleQty').value = sale.quantity;
   $('saleRate').value = sale.unitPrice;
@@ -560,6 +868,7 @@ window.deleteSale = async function (id) {
     toast('Sale deleted.');
     renderHome();
     renderCredit();
+    if (currentDetailSaleId === id) showScreen('home');
   }
 };
 
@@ -588,7 +897,7 @@ window.deleteExpense = async function (id) {
 };
 
 /* ============================================================
-   Sale form — submit (create or update)
+   Sale form submit
    ============================================================ */
 
 $('saleForm').addEventListener('submit', async e => {
@@ -600,18 +909,15 @@ $('saleForm').addEventListener('submit', async e => {
     const quantity = Math.floor(Number($('saleQty').value));
     const unitPrice = Number($('saleRate').value);
 
-    if (!Number.isFinite(quantity) || quantity < 1) {
-      throw new Error('Enter a valid quantity.');
-    }
-    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-      throw new Error('Enter a valid selling rate.');
-    }
+    if (!Number.isFinite(quantity) || quantity < 1) throw new Error('Enter a valid quantity.');
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) throw new Error('Enter a valid selling rate.');
 
     const totalAmount = Math.round(quantity * unitPrice * 100) / 100;
     const rawCash = Number($('amountReceived').value);
     const cashAmount = Math.min(totalAmount, Math.max(0, Number.isFinite(rawCash) ? rawCash : 0));
 
     const editId = $('editSaleId').value;
+    const convertingOrderId = $('convertingOrderId').value;
 
     const saleData = {
       shopId: shop.id,
@@ -629,10 +935,13 @@ $('saleForm').addEventListener('submit', async e => {
       note: $('saleNote').value.trim()
     };
 
+    let savedSaleId = null;
+
     if (editId) {
       const idx = state.sales.findIndex(x => x.id === editId);
       if (idx > -1) {
         state.sales[idx] = { ...state.sales[idx], ...saleData };
+        savedSaleId = state.sales[idx].id;
         toast('Sale updated successfully.');
       }
     } else {
@@ -644,7 +953,17 @@ $('saleForm').addEventListener('submit', async e => {
         ...saleData
       };
       state.sales.push(sale);
+      savedSaleId = sale.id;
       toast('Sale saved on this phone.');
+    }
+
+    if (convertingOrderId) {
+      const ord = state.orders.find(x => x.id === convertingOrderId);
+      if (ord) {
+        ord.status = 'done';
+        ord.convertedSaleId = savedSaleId;
+        ord.completedAt = new Date().toISOString();
+      }
     }
 
     if (await saveState()) {
@@ -659,6 +978,23 @@ $('saleForm').addEventListener('submit', async e => {
 $('cancelEditBtn').addEventListener('click', () => {
   resetSaleForm();
   showScreen('home');
+});
+
+$('backFromSaleBtn').addEventListener('click', () => {
+  resetSaleForm();
+  showScreen('home');
+});
+
+$('quickAddFutureFromSale').addEventListener('click', () => {
+  const shopVal = $('shopName').value;
+  if (!shopVal.trim()) return toast('Pehle shop ka naam likhein.', true);
+  showScreen('orders');
+  $('orderShopName').value = shopVal;
+  $('orderDueDate').value = tomorrow();
+  $('orderQty').value = $('saleQty').value || 1;
+  $('orderRate').value = $('saleRate').value || state.settings.defaultRate;
+  $('orderNote').value = $('saleNote').value || '';
+  $('orderShopName').focus();
 });
 
 /* ============================================================
@@ -682,7 +1018,7 @@ $('captureLocationBtn').addEventListener('click', () => {
 });
 
 /* ============================================================
-   Collection form
+   Collection, Expense, Shop, Settings forms
    ============================================================ */
 
 $('collectionForm').addEventListener('submit', async e => {
@@ -717,17 +1053,11 @@ $('collectionForm').addEventListener('submit', async e => {
   }
 });
 
-/* ============================================================
-   Expense form
-   ============================================================ */
-
 $('expenseForm').addEventListener('submit', async e => {
   e.preventDefault();
   if (!requireDay()) return;
   const amount = Number($('expenseAmount').value);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return toast('Enter a valid amount.', true);
-  }
+  if (!Number.isFinite(amount) || amount <= 0) return toast('Enter a valid amount.', true);
   state.expenses.push({
     id: makeId('expense'),
     date: today(),
@@ -745,10 +1075,6 @@ $('expenseForm').addEventListener('submit', async e => {
   }
 });
 
-/* ============================================================
-   Shop form
-   ============================================================ */
-
 $('shopForm').addEventListener('submit', async e => {
   e.preventDefault();
   try {
@@ -763,10 +1089,6 @@ $('shopForm').addEventListener('submit', async e => {
     toast(err.message, true);
   }
 });
-
-/* ============================================================
-   Settings form
-   ============================================================ */
 
 $('settingsForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -790,7 +1112,7 @@ $('settingsForm').addEventListener('submit', async e => {
 });
 
 /* ============================================================
-   Day sessions — start, end, reopen
+   Day sessions
    ============================================================ */
 
 $('startDayBtn').addEventListener('click', async () => {
@@ -881,11 +1203,11 @@ $('reopenDayBtn')?.addEventListener('click', async () => {
 });
 
 /* ============================================================
-   Export
+   Export — JSON + Clean Supplier Report + CSV
    ============================================================ */
 
-function downloadExport(payload, filename) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+function downloadBlob(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -894,6 +1216,10 @@ function downloadExport(payload, filename) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadExport(payload, filename) {
+  downloadBlob(JSON.stringify(payload, null, 2), filename, 'application/json');
 }
 
 function buildExport(session) {
@@ -922,13 +1248,309 @@ $('exportDayBtn').addEventListener('click', async () => {
   downloadExport(buildExport(session), `Salesman-${session.date}-${session.id}.json`);
   session.exportedAt = new Date().toISOString();
   await saveState();
-  toast('Day file created. Share it with the Maker laptop.');
+  toast('Day JSON file created.');
 });
 
 $('exportAllBtn')?.addEventListener('click', () => {
   downloadExport(buildExport(null), `Salesman-Full-Export-${today()}.json`);
   toast('Full mobile export created.');
 });
+
+/* ---------- Clean Report data builder ---------- */
+
+function getReportDataset(sessionId) {
+  const session = sessionId ? state.sessions.find(s => s.id === sessionId) : null;
+  const sales = state.sales.filter(x => !session || x.sessionId === session.id);
+  const payments = state.payments.filter(x => !session || x.sessionId === session.id);
+  const expenses = state.expenses.filter(x => !session || x.sessionId === session.id);
+
+  // Shop-wise ledger for this dataset
+  const shopMap = new Map();
+  const keyFor = row => row.shopId || cleanName(row.shopName).toLowerCase();
+
+  const ensureRow = (shopId, shopName) => {
+    const k = shopId || cleanName(shopName).toLowerCase();
+    if (!shopMap.has(k)) {
+      const shopObj = state.shops.find(s => s.id === shopId || cleanName(s.name).toLowerCase() === cleanName(shopName).toLowerCase());
+      shopMap.set(k, {
+        shopId,
+        shopName: shopObj ? shopObj.name : cleanName(shopName),
+        meta: shopObj?.meta || '',
+        packs: 0,
+        salesValue: 0,
+        cashSales: 0,
+        creditGiven: 0,
+        collections: 0
+      });
+    }
+    return shopMap.get(k);
+  };
+
+  for (const s of sales) {
+    const r = ensureRow(s.shopId, s.shopName);
+    r.packs += Number(s.quantity || 0);
+    r.salesValue += Number(s.totalAmount || 0);
+    r.cashSales += Number(s.cashAmount || 0);
+    r.creditGiven += Number(s.creditAmount || 0);
+  }
+
+  for (const p of payments) {
+    const r = ensureRow(p.shopId, p.shopName);
+    r.collections += Number(p.amount || 0);
+  }
+
+  const shopRows = [...shopMap.values()].map(r => ({
+    ...r,
+    netCash: r.cashSales + r.collections,
+    balance: Math.max(0, Math.round((r.creditGiven - r.collections) * 100) / 100)
+  })).sort((a, b) => b.salesValue - a.salesValue);
+
+  const totals = {
+    packs: sales.reduce((a, x) => a + Number(x.quantity || 0), 0),
+    salesValue: sales.reduce((a, x) => a + Number(x.totalAmount || 0), 0),
+    cashSales: sales.reduce((a, x) => a + Number(x.cashAmount || 0), 0),
+    creditGiven: sales.reduce((a, x) => a + Number(x.creditAmount || 0), 0),
+    collections: payments.reduce((a, x) => a + Number(x.amount || 0), 0),
+    expenses: expenses.reduce((a, x) => a + Number(x.amount || 0), 0)
+  };
+  totals.totalCashIn = totals.cashSales + totals.collections;
+  totals.netAfterExpense = totals.totalCashIn - totals.expenses;
+
+  return {
+    session,
+    rangeLabel: session ? `Day: ${session.date}` : 'Full History (All Days)',
+    generatedAt: new Date().toLocaleString('en-PK'),
+    sales,
+    payments,
+    expenses,
+    shopRows,
+    totals
+  };
+}
+
+function csvEscape(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function toCsv(rows) {
+  return rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+}
+
+function populateReportRangeSelect() {
+  const sel = $('reportRangeSelect');
+  if (!sel) return;
+  const current = sel.value;
+  const sessions = [...state.sessions].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  sel.innerHTML = `<option value="">Full History (All Days)</option>` +
+    sessions.map(s => `<option value="${s.id}">${s.date} (${s.status})</option>`).join('');
+  if (current && [...sel.options].some(o => o.value === current)) sel.value = current;
+}
+
+function renderReportScreen() {
+  populateReportRangeSelect();
+  const sessionId = $('reportRangeSelect').value || '';
+  const data = getReportDataset(sessionId);
+
+  $('reportPreview').innerHTML = `
+    <div class="surface-heading">
+      <h2>Summary — ${escapeHtml(data.rangeLabel)}</h2>
+    </div>
+    <div class="end-summary" style="margin-top:0; border-top:0; padding-top:0;">
+      <div><small>Total packs sold</small><b>${data.totals.packs}</b></div>
+      <div><small>Total sales</small><b>${money(data.totals.salesValue)}</b></div>
+      <div><small>Cash sales</small><b>${money(data.totals.cashSales)}</b></div>
+      <div><small>Udhaar / Credit</small><b>${money(data.totals.creditGiven)}</b></div>
+      <div><small>Collections</small><b>${money(data.totals.collections)}</b></div>
+      <div><small>Expenses</small><b>${money(data.totals.expenses)}</b></div>
+      <div><small>Total cash collected</small><b>${money(data.totals.totalCashIn)}</b></div>
+      <div><small>Net after expense</small><b>${money(data.totals.netAfterExpense)}</b></div>
+    </div>
+    <div style="margin-top:12px;">
+      <small class="muted">Shops covered: ${data.shopRows.length} · Sales entries: ${data.sales.length} · Generated: ${escapeHtml(data.generatedAt)}</small>
+    </div>
+  `;
+}
+
+$('reportRangeSelect')?.addEventListener('change', () => renderReportScreen());
+
+$('downloadReportHtmlBtn')?.addEventListener('click', () => {
+  const sessionId = $('reportRangeSelect').value || '';
+  const data = getReportDataset(sessionId);
+  const html = buildPrintableReportHtml(data);
+  const fname = `Supplier-Report-${data.session ? data.session.date : 'Full-' + today()}.html`;
+  downloadBlob(html, fname, 'text/html;charset=utf-8');
+  toast('Printable report downloaded. Open & Print/Save as PDF.');
+});
+
+$('downloadShopCsvBtn')?.addEventListener('click', () => {
+  const sessionId = $('reportRangeSelect').value || '';
+  const data = getReportDataset(sessionId);
+  const rows = [
+    ['Shop Name', 'Area/Meta', 'Packs', 'Sales Value', 'Cash Sales', 'Credit Given', 'Collections', 'Cash Total', 'Outstanding Balance'],
+    ...data.shopRows.map(r => [
+      r.shopName, r.meta, r.packs,
+      r.salesValue.toFixed(2), r.cashSales.toFixed(2), r.creditGiven.toFixed(2),
+      r.collections.toFixed(2), r.netCash.toFixed(2), r.balance.toFixed(2)
+    ])
+  ];
+  downloadBlob('\uFEFF' + toCsv(rows), `Shop-Ledger-${today()}.csv`, 'text/csv;charset=utf-8');
+  toast('Shop ledger CSV downloaded.');
+});
+
+$('downloadSalesCsvBtn')?.addEventListener('click', () => {
+  const sessionId = $('reportRangeSelect').value || '';
+  const data = getReportDataset(sessionId);
+  const rows = [
+    ['Date', 'Time', 'Shop', 'Product', 'Packs', 'Rate', 'Total', 'Cash', 'Credit', 'Payment Type', 'Note', 'Latitude', 'Longitude', 'Maps Link'],
+    ...data.sales.map(s => [
+      s.date, timeText(s.createdAt), s.shopName, s.productName || state.settings.productName,
+      s.quantity, Number(s.unitPrice).toFixed(2), Number(s.totalAmount).toFixed(2),
+      Number(s.cashAmount).toFixed(2), Number(s.creditAmount).toFixed(2),
+      s.paymentType, s.note || '',
+      s.latitude || '', s.longitude || '',
+      (s.latitude && s.longitude) ? `https://www.google.com/maps/search/?api=1&query=${s.latitude},${s.longitude}` : ''
+    ])
+  ];
+  downloadBlob('\uFEFF' + toCsv(rows), `Sales-${today()}.csv`, 'text/csv;charset=utf-8');
+  toast('Sales CSV downloaded.');
+});
+
+$('downloadExpensesCsvBtn')?.addEventListener('click', () => {
+  const sessionId = $('reportRangeSelect').value || '';
+  const data = getReportDataset(sessionId);
+  const rows = [
+    ['Date', 'Category', 'Description', 'Amount'],
+    ...data.expenses.map(e => [e.date, e.category, e.description || '', Number(e.amount).toFixed(2)])
+  ];
+  downloadBlob('\uFEFF' + toCsv(rows), `Expenses-${today()}.csv`, 'text/csv;charset=utf-8');
+  toast('Expenses CSV downloaded.');
+});
+
+$('downloadJsonBackupBtn')?.addEventListener('click', () => {
+  const sessionId = $('reportRangeSelect').value || '';
+  const session = sessionId ? state.sessions.find(s => s.id === sessionId) : null;
+  downloadExport(buildExport(session), `App-Backup-${session ? session.date : today()}.json`);
+  toast('JSON backup downloaded.');
+});
+
+function buildPrintableReportHtml(data) {
+  const s = data.totals;
+  const shopRowsHtml = data.shopRows.map(r => `
+    <tr>
+      <td>${escapeHtml(r.shopName)}</td>
+      <td>${escapeHtml(r.meta)}</td>
+      <td class="num">${r.packs}</td>
+      <td class="num">${r.salesValue.toFixed(2)}</td>
+      <td class="num">${r.cashSales.toFixed(2)}</td>
+      <td class="num">${r.creditGiven.toFixed(2)}</td>
+      <td class="num">${r.collections.toFixed(2)}</td>
+      <td class="num">${r.balance.toFixed(2)}</td>
+    </tr>`).join('');
+
+  const salesRowsHtml = [...data.sales]
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .map(x => `
+      <tr>
+        <td>${x.date}</td>
+        <td>${escapeHtml(x.shopName)}</td>
+        <td class="num">${x.quantity}</td>
+        <td class="num">${Number(x.unitPrice).toFixed(2)}</td>
+        <td class="num">${Number(x.totalAmount).toFixed(2)}</td>
+        <td class="num">${Number(x.cashAmount).toFixed(2)}</td>
+        <td class="num">${Number(x.creditAmount).toFixed(2)}</td>
+        <td>${escapeHtml(x.note || '')}</td>
+      </tr>`).join('');
+
+  const expRowsHtml = data.expenses.map(x => `
+    <tr>
+      <td>${x.date}</td>
+      <td>${escapeHtml(x.category)}</td>
+      <td>${escapeHtml(x.description || '')}</td>
+      <td class="num">${Number(x.amount).toFixed(2)}</td>
+    </tr>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MS Goods — Supplier Report — ${escapeHtml(data.rangeLabel)}</title>
+<style>
+  body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1a303d;margin:24px;font-size:12px;}
+  h1{font-size:20px;margin:0 0 4px;}
+  h2{font-size:14px;margin:22px 0 8px;border-bottom:2px solid #142b3b;padding-bottom:4px;}
+  .meta{color:#526873;margin-bottom:16px;font-size:11px;}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;}
+  .kpi div{background:#f2f6f7;border:1px solid #dbe5e8;border-radius:8px;padding:10px;}
+  .kpi small{display:block;color:#647780;font-size:10px;}
+  .kpi b{display:block;font-size:14px;margin-top:3px;}
+  table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:11px;}
+  th,td{border:1px solid #d8e2e6;padding:6px 7px;text-align:left;}
+  th{background:#142b3b;color:#fff;font-weight:700;}
+  .num{text-align:right;font-variant-numeric:tabular-nums;}
+  tr:nth-child(even){background:#f8fafb;}
+  .footer{margin-top:26px;font-size:10px;color:#647780;border-top:1px solid #dbe5e8;padding-top:10px;}
+  @media print { .noprint{display:none;} body{margin:10mm;} }
+</style>
+</head>
+<body>
+  <div class="noprint" style="margin-bottom:14px;">
+    <button onclick="window.print()" style="background:#147d78;color:#fff;border:0;padding:10px 16px;border-radius:7px;font-weight:700;cursor:pointer;">🖨 Print / Save as PDF</button>
+  </div>
+  <h1>MS Goods — Sales &amp; Distribution Report</h1>
+  <div class="meta">
+    <b>Range:</b> ${escapeHtml(data.rangeLabel)} &nbsp;|&nbsp;
+    <b>Product:</b> ${escapeHtml(state.settings.productName)} &nbsp;|&nbsp;
+    <b>Device:</b> ${escapeHtml(state.settings.deviceName)} &nbsp;|&nbsp;
+    <b>Generated:</b> ${escapeHtml(data.generatedAt)}
+  </div>
+
+  <div class="kpi">
+    <div><small>Total Packs Sold</small><b>${s.packs}</b></div>
+    <div><small>Total Sales</small><b>Rs. ${s.salesValue.toFixed(2)}</b></div>
+    <div><small>Cash Collected</small><b>Rs. ${s.totalCashIn.toFixed(2)}</b></div>
+    <div><small>Net After Expenses</small><b>Rs. ${s.netAfterExpense.toFixed(2)}</b></div>
+    <div><small>Cash Sales</small><b>Rs. ${s.cashSales.toFixed(2)}</b></div>
+    <div><small>Udhaar / Credit Given</small><b>Rs. ${s.creditGiven.toFixed(2)}</b></div>
+    <div><small>Old Udhaar Collections</small><b>Rs. ${s.collections.toFixed(2)}</b></div>
+    <div><small>Expenses</small><b>Rs. ${s.expenses.toFixed(2)}</b></div>
+  </div>
+
+  <h2>Shop-wise Summary (${data.shopRows.length} shops)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Shop</th><th>Area / Meta</th><th class="num">Packs</th>
+        <th class="num">Sales</th><th class="num">Cash</th>
+        <th class="num">Credit</th><th class="num">Collections</th><th class="num">Balance</th>
+      </tr>
+    </thead>
+    <tbody>${shopRowsHtml || '<tr><td colspan="8">No data</td></tr>'}</tbody>
+  </table>
+
+  <h2>All Sales Details (${data.sales.length})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th><th>Shop</th><th class="num">Packs</th><th class="num">Rate</th>
+        <th class="num">Total</th><th class="num">Cash</th><th class="num">Credit</th><th>Note</th>
+      </tr>
+    </thead>
+    <tbody>${salesRowsHtml || '<tr><td colspan="8">No sales</td></tr>'}</tbody>
+  </table>
+
+  <h2>Expenses (${data.expenses.length})</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Category</th><th>Description</th><th class="num">Amount</th></tr></thead>
+    <tbody>${expRowsHtml || '<tr><td colspan="4">No expenses</td></tr>'}</tbody>
+  </table>
+
+  <div class="footer">
+    Report generated from MS Goods Salesman App. Clean data snapshot for manufacturer / supplier reconciliation.
+  </div>
+</body>
+</html>`;
+}
 
 /* ============================================================
    Init
@@ -947,9 +1569,12 @@ async function init() {
   renderCredit();
   renderExpenses();
   renderShops();
+  renderOrders();
   renderSettings();
 
-  // Restore last closed day summary if applicable
+  if ($('orderDueDate')) $('orderDueDate').value = tomorrow();
+  if ($('orderRate')) $('orderRate').value = state.settings.defaultRate;
+
   if (!state.activeSession && state.lastClosedSessionId) {
     const closed = state.sessions.find(x => x.id === state.lastClosedSessionId);
     if (closed) {
