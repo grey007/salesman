@@ -1,65 +1,107 @@
-<!-- ... (head aur header same rahenge) ... -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142b3b">
+<title>MS Goods — Salesman</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="mobile-header">
+  <div class="brand-mark">M</div>
+  <div>
+    <b>MS GOODS</b>
+    <small>SALESMAN</small>
+  </div>
+  <div id="connectionState" class="connection"><i></i> Online</div>
+</header>
 
 <main class="mobile-main">
-  <!-- Home Screen (Same as before) -->
+
+  <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen active">
-    <!-- ... (Start Day / Summary section same) ... -->
-    
-    <!-- Quick Actions -->
-    <div class="surface">
-      <div class="surface-heading">
-        <h2>Quick actions</h2>
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">TODAY</p>
+        <h1>Good day</h1>
+        <p class="muted" id="todayText"></p>
       </div>
-      <div class="quick-grid">
-        <button class="quick-action" data-screen="sale">
-          <span>＋</span>
-          <b>New sale</b>
-          <small>Shop order</small>
-        </button>
-        <button class="quick-action" data-screen="credit">
-          <span>Rs</span>
-          <b>Collect payment</b>
-          <small>Udhaar recovery</small>
-        </button>
-        <button class="quick-action" data-screen="expense">
-          <span>−</span>
-          <b>Add expense</b>
-          <small>Petrol / food</small>
-        </button>
-        <button class="quick-action" data-screen="shops">
-          <span>⌖</span>
-          <b>Shop list</b>
-          <small>Customers</small>
-        </button>
+      <span id="dayState" class="day-state">Day not started</span>
+    </div>
+
+    <div class="mobile-metrics">
+      <div class="surface">
+        <small>Sales</small>
+        <strong id="todaySales">Rs. 0</strong>
+        <span id="todayPacks">0 packs</span>
+      </div>
+      <div class="surface">
+        <small>Cash in hand</small>
+        <strong id="todayCash">Rs. 0</strong>
+        <span>Cash + collections</span>
+      </div>
+      <div class="surface">
+        <small>Udhaar given</small>
+        <strong id="todayCredit">Rs. 0</strong>
+        <span>Today's credit</span>
+      </div>
+      <div class="surface">
+        <small>Expenses</small>
+        <strong id="todayExpenses">Rs. 0</strong>
+        <span>Petrol &amp; food</span>
       </div>
     </div>
 
-    <!-- NEW: Today's Sales List (Live View) -->
+    <div class="surface start-panel" id="startPanel">
+      <p>Start your day to begin recording sales.</p>
+      <label>Opening cash (Rs.)
+        <input type="number" id="openingCash" inputmode="decimal" step="1" value="0">
+      </label>
+      <button id="startDayBtn" class="primary-btn">Start day</button>
+    </div>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Quick actions</h2></div>
+      <div class="quick-grid">
+        <button class="quick-action" data-screen="sale"><span>＋</span><b>New sale</b><small>Shop order</small></button>
+        <button class="quick-action" data-screen="credit"><span>Rs</span><b>Collect payment</b><small>Udhaar recovery</small></button>
+        <button class="quick-action" data-screen="expense"><span>−</span><b>Add expense</b><small>Petrol / food</small></button>
+        <button class="quick-action" data-screen="shops"><span>⌖</span><b>Shop list</b><small>Customers</small></button>
+      </div>
+    </div>
+
     <div class="surface">
       <div class="surface-heading">
-        <h2>Today's Sales Log</h2>
-        <button class="link-btn" onclick="document.querySelector('[data-screen=\'sale\']').click()">+ Add</button>
+        <h2>Today's sales log</h2>
+        <button class="link-btn" data-screen="sale">+ Add</button>
       </div>
       <div id="todaySalesList" class="list-stack">
         <div class="empty-state">No sales recorded yet today.</div>
       </div>
     </div>
 
-    <!-- Credit Reminders & End Day (Same as before) -->
     <div class="surface">
-       <div class="surface-heading"><h2>Credit reminders</h2><small id="alertDaysLabel">6</small></div>
-       <div id="homeOverdue" class="list-stack"></div>
+      <div class="surface-heading">
+        <h2>Credit reminders</h2>
+        <small id="alertDaysLabel">6</small>
+      </div>
+      <div id="homeOverdue" class="list-stack"></div>
     </div>
-    
+
     <div class="surface end-panel">
       <p>Finish your route</p>
-      <button id="endDayBtn" class="secondary-btn" disabled>End day & review</button>
-      <button id="exportDayBtn" class="outline-btn hidden" style="margin-top:8px">Export day file</button>
+      <button id="endDayBtn" class="secondary-btn" disabled>End day &amp; review</button>
+      <button id="reopenDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Reopen last day</button>
+      <button id="exportDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Export day file</button>
       <div id="endSummary" class="end-summary hidden"></div>
     </div>
   </section>
 
-  <!-- Sale Screen (Updated with better Location UI) -->
+  <!-- ============ SALE ============ -->
   <section id="screen-sale" class="screen">
     <div class="page-heading">
       <div>
@@ -67,31 +109,39 @@
         <h1 id="saleFormTitle">New sale</h1>
       </div>
     </div>
-    
+
     <form id="saleForm" class="surface form-surface">
-      <input type="hidden" id="editSaleId" value=""> <!-- Hidden ID for editing -->
-      
-      <label>Shop / customer <input type="text" id="shopName" list="shopList" required autocomplete="off"></label>
+      <input type="hidden" id="editSaleId" value="">
+
+      <label>Shop / customer
+        <input type="text" id="shopName" list="shopList" required autocomplete="off">
+      </label>
       <datalist id="shopList"></datalist>
-      
+
       <div class="form-row">
-        <label>Big packs <input type="number" id="saleQty" inputmode="numeric" min="1" value="1" required></label>
-        <label>Rate per pack <input type="number" id="saleRate" inputmode="decimal" step="1" required></label>
+        <label>Big packs
+          <input type="number" id="saleQty" inputmode="numeric" min="1" value="1" required>
+        </label>
+        <label>Rate per pack
+          <input type="number" id="saleRate" inputmode="decimal" step="1" required>
+        </label>
       </div>
-      
+
       <div class="sale-total">
         <span>Total sale value</span>
         <b id="saleTotal">Rs. 0</b>
       </div>
-      
-      <label>Amount received now (Rs.) <input type="number" id="amountReceived" inputmode="decimal" step="1"></label>
+
+      <label>Amount received now (Rs.)
+        <input type="number" id="amountReceived" inputmode="decimal" step="1">
+      </label>
       <div id="paymentHint" class="payment-hint">Fully paid sale</div>
 
-      <!-- Improved Location UI -->
       <div class="location-row" id="locationBox">
         <div>
           <b id="locationStatus">Optional. Capture GPS when available.</b>
           <small id="locationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
+          <a id="locationMapLink" class="map-link" style="display:none;" target="_blank" rel="noopener">Open in Maps →</a>
         </div>
         <button type="button" id="captureLocationBtn" class="outline-btn">⌖ GPS</button>
       </div>
@@ -99,8 +149,10 @@
       <input type="hidden" id="gpsLng">
       <input type="hidden" id="gpsAccuracy">
 
-      <label>Note (optional) <input type="text" id="saleNote" placeholder="Route, order reference"></label>
-      
+      <label>Note (optional)
+        <input type="text" id="saleNote" placeholder="Route, order reference">
+      </label>
+
       <div class="button-row" style="display:flex; gap:10px; margin-top:15px;">
         <button type="submit" class="primary-btn" id="saveSaleBtn" style="flex:2">Save sale</button>
         <button type="button" id="cancelEditBtn" class="secondary-btn hidden" style="flex:1; background:#64748b;">Cancel</button>
@@ -108,8 +160,143 @@
     </form>
   </section>
 
-  <!-- ... (Credit, Expense, Shops, Settings screens remain same) ... -->
-  
+  <!-- ============ CREDIT / UDHAAR ============ -->
+  <section id="screen-credit" class="screen">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">UDHAAR</p>
+        <h1>Credit ledger</h1>
+      </div>
+    </div>
+
+    <div class="surface credit-total">
+      <small>Total outstanding</small>
+      <strong id="totalOutstanding">Rs. 0</strong>
+      <span id="overdueCount">0 overdue accounts</span>
+    </div>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Collect payment</h2></div>
+      <form id="collectionForm" class="compact-form">
+        <label>Customer
+          <select id="collectionShop" required></select>
+        </label>
+        <label>Amount (Rs.)
+          <input type="number" id="collectionAmount" inputmode="decimal" step="1" required>
+        </label>
+        <button type="submit" class="primary-btn">Save collection</button>
+      </form>
+    </div>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Today's collections</h2></div>
+      <div id="todayCollectionsList" class="list-stack">
+        <div class="empty-state">No collections today.</div>
+      </div>
+    </div>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Outstanding accounts</h2></div>
+      <div id="creditList" class="list-stack">
+        <div class="empty-state">No customer credit outstanding.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPENSE ============ -->
+  <section id="screen-expense" class="screen">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">EXPENSES</p>
+        <h1>Add expense</h1>
+      </div>
+    </div>
+
+    <form id="expenseForm" class="surface form-surface compact-form">
+      <label>Category
+        <select id="expenseCategory" required>
+          <option value="Petrol">Petrol</option>
+          <option value="Food">Food</option>
+          <option value="Repair">Repair</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+      <label>Amount (Rs.)
+        <input type="number" id="expenseAmount" inputmode="decimal" step="1" required>
+      </label>
+      <label>Description
+        <input type="text" id="expenseDescription" placeholder="Optional note">
+      </label>
+      <button type="submit" class="primary-btn">Save expense</button>
+    </form>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Today's expenses</h2></div>
+      <div id="expenseList" class="list-stack">
+        <div class="empty-state">No expenses recorded today.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SHOPS ============ -->
+  <section id="screen-shops" class="screen">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">CUSTOMERS</p>
+        <h1>Shop list</h1>
+      </div>
+    </div>
+
+    <form id="shopForm" class="surface form-surface compact-form">
+      <h2>Add shop</h2>
+      <label>Shop name
+        <input type="text" id="newShopName" required>
+      </label>
+      <label>Meta (optional)
+        <input type="text" id="newShopMeta" placeholder="Area, owner">
+      </label>
+      <button type="submit" class="primary-btn">Add shop</button>
+    </form>
+
+    <div class="surface">
+      <div class="surface-heading"><h2>Directory</h2></div>
+      <div id="shopDirectory" class="list-stack">
+        <div class="empty-state">No shops saved yet.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="screen-settings" class="screen">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">SETTINGS</p>
+        <h1>App settings</h1>
+      </div>
+    </div>
+
+    <form id="settingsForm" class="surface form-surface compact-form">
+      <label>Default rate per pack
+        <input type="number" id="defaultRate" inputmode="decimal" step="1" required>
+      </label>
+      <label>Credit overdue days
+        <input type="number" id="creditDays" inputmode="numeric" min="1" required>
+      </label>
+      <label>Device name
+        <input type="text" id="deviceName" required>
+      </label>
+      <label>Product name
+        <input type="text" id="productName" required>
+      </label>
+      <button type="submit" class="primary-btn">Save settings</button>
+    </form>
+
+    <div class="surface">
+      <button id="exportAllBtn" class="outline-btn" style="width:100%">Export full data</button>
+      <p class="tiny-note">Backup all shops, sales, payments, expenses and sessions as one JSON file.</p>
+    </div>
+  </section>
+
   <nav class="bottom-nav">
     <button data-screen="home" class="active"><span>⌂</span><small>Home</small></button>
     <button data-screen="sale"><span>＋</span><small>Sale</small></button>
@@ -117,6 +304,10 @@
     <button data-screen="expense"><span>−</span><small>Expense</small></button>
     <button data-screen="settings"><span>⚙</span><small>Settings</small></button>
   </nav>
+
   <div id="toast" class="toast"></div>
 </main>
-<script src="app.js"></script>
+
+<script src="./app.js"></script>
+</body>
+</html>
