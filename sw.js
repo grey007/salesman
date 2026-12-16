@@ -1,4 +1,4 @@
-const VERSION = 'v5';
+const VERSION = 'v4';
 const CACHE_NAME = `ms-salesman-${VERSION}`;
 
 const ASSETS = [
