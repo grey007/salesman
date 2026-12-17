@@ -12,625 +12,458 @@
 </head>
 <body>
 <header class="mobile-header">
-  <div class="brand-mark">M</div>
-  <div>
-    <b>MS GOODS</b>
-    <small>SALESMAN</small>
-  </div>
-  <div class="header-right">
-    <div id="connectionState" class="connection"><i></i> Online</div>
-    <button id="openSettingsBtn" class="header-gear" title="Settings" aria-label="Settings">⚙</button>
-  </div>
+<div class="brand-mark">M</div>
+<div>
+<b>MS GOODS</b>
+<small>SALESMAN</small>
+</div>
+<div class="header-right">
+<div id="connectionState" class="connection"><i></i> Online</div>
+<button id="openSettingsBtn" class="header-gear" title="Settings" aria-label="Settings">⚙</button>
+</div>
 </header>
-
 <main class="mobile-main">
 
-  <!-- ============ HOME ============ -->
-  <section id="screen-home" class="screen active">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">DASHBOARD</p>
-        <h1>Good day</h1>
-        <p class="muted" id="todayText"></p>
-      </div>
-      <span id="dayState" class="day-state">Day not started</span>
-    </div>
+<!-- ============ HOME ============ -->
+<section id="screen-home" class="screen active">
+<div class="page-heading">
+<div>
+<p class="eyebrow">DASHBOARD</p>
+<h1>Good day</h1>
+<p class="muted" id="todayText"></p>
+</div>
+<span id="dayState" class="day-state">Day not started</span>
+</div>
 
-    <!-- Date / Range Selector right on Home -->
-    <div class="surface date-bar">
-      <div class="date-bar-row">
-        <label style="margin:0; flex:1;">View Data / Report Range
-          <select id="homeDateSelect"></select>
-        </label>
-        <button type="button" class="outline-btn" id="openHistoryBtn" style="white-space:nowrap;">🗂 Full History</button>
-      </div>
-      <div id="selectedRangeNote" class="tiny-note" style="margin-top:6px;"></div>
-    </div>
+<div class="mobile-metrics">
+<div class="surface"><small>Sales</small><strong id="todaySales">Rs. 0</strong><span id="todayPacks">0 packs</span></div>
+<div class="surface"><small>Cash in hand</small><strong id="todayCash">Rs. 0</strong><span>Cash + collections</span></div>
+<div class="surface"><small>Udhaar given</small><strong id="todayCredit">Rs. 0</strong><span>Credit created</span></div>
+<div class="surface"><small>Expenses</small><strong id="todayExpenses">Rs. 0</strong><span>Petrol &amp; food</span></div>
+</div>
 
-    <div class="mobile-metrics">
-      <div class="surface">
-        <small>Sales</small>
-        <strong id="todaySales">Rs. 0</strong>
-        <span id="todayPacks">0 packs</span>
-      </div>
-      <div class="surface">
-        <small>Cash in hand</small>
-        <strong id="todayCash">Rs. 0</strong>
-        <span>Cash + collections</span>
-      </div>
-      <div class="surface">
-        <small>Udhaar given</small>
-        <strong id="todayCredit">Rs. 0</strong>
-        <span>Credit created</span>
-      </div>
-      <div class="surface">
-        <small>Expenses</small>
-        <strong id="todayExpenses">Rs. 0</strong>
-        <span>Petrol &amp; food</span>
-      </div>
-    </div>
+<div class="surface start-panel" id="startPanel">
+<p>Start your day to begin recording sales.</p>
+<label>Opening cash (Rs.)
+<input type="number" id="openingCash" inputmode="decimal" step="1" value="0">
+</label>
+<button id="startDayBtn" class="primary-btn">Start day</button>
+</div>
 
-    <div class="surface start-panel" id="startPanel">
-      <p>Start your day to begin recording sales.</p>
-      <label>Opening cash (Rs.)
-        <input type="number" id="openingCash" inputmode="decimal" step="1" value="0">
-      </label>
-      <button id="startDayBtn" class="primary-btn">Start day</button>
-    </div>
+<div class="surface">
+<div class="surface-heading"><h2>Quick actions</h2></div>
+<div class="quick-grid">
+<button class="quick-action" data-screen="sale"><span>＋</span><b>New sale</b><small>Shop order</small></button>
+<button class="quick-action" data-screen="orders"><span>📅</span><b>Kal ka Order</b><small>Reminder book</small></button>
+<button class="quick-action" data-screen="credit"><span>Rs</span><b>Collect payment</b><small>Udhaar recovery</small></button>
+<button class="quick-action" data-screen="expense"><span>−</span><b>Add expense</b><small>Petrol / food</small></button>
+<button class="quick-action" data-screen="shops"><span>⌖</span><b>Shop list</b><small>Customers</small></button>
+<button class="quick-action" data-screen="report"><span>📄</span><b>Reports &amp; Export</b><small>Folder save</small></button>
+</div>
+</div>
 
-    <!-- Kal ke / Due Orders -->
-    <div class="surface" id="homeOrdersCard">
-      <div class="surface-heading">
-        <h2>Kal ke / Due Orders</h2>
-        <button class="link-btn" data-screen="orders">Order Book →</button>
-      </div>
-      <div id="homeOrdersList" class="list-stack">
-        <div class="empty-state">No pending future orders.</div>
-      </div>
-    </div>
+<div class="surface hidden" id="homeOrdersCard">
+<div class="surface-heading">
+<h2>Due Orders</h2>
+<button class="link-btn" data-screen="orders">Order Book →</button>
+</div>
+<div id="homeOrdersList" class="list-stack"></div>
+</div>
 
-    <!-- Quick Actions -->
-    <div class="surface">
-      <div class="surface-heading"><h2>Quick actions</h2></div>
-      <div class="quick-grid">
-        <button class="quick-action" data-screen="sale"><span>＋</span><b>New sale</b><small>Shop order</small></button>
-        <button class="quick-action" data-screen="orders"><span>📅</span><b>Kal ka Order</b><small>Reminder book</small></button>
-        <button class="quick-action" data-screen="credit"><span>Rs</span><b>Collect payment</b><small>Udhaar recovery</small></button>
-        <button class="quick-action" data-screen="expense"><span>−</span><b>Add expense</b><small>Petrol / food</small></button>
-        <button class="quick-action" data-screen="shops"><span>⌖</span><b>Shop list</b><small>Customers</small></button>
-        <button class="quick-action" data-screen="report"><span>📄</span><b>Reports &amp; Export</b><small>Supplier / Malik</small></button>
-      </div>
-    </div>
+<div class="surface">
+<div class="surface-heading">
+<div>
+<h2 id="homeSalesLogTitle">Today's sales log</h2>
+<small id="selectedRangeNote" class="muted"></small>
+</div>
+<button class="link-btn" data-screen="sale">+ Add</button>
+</div>
+<div class="sales-filter-bar">
+<select id="homeDateSelect" aria-label="View data filter"></select>
+<button type="button" class="outline-btn" id="openHistoryBtn" style="white-space:nowrap;">🗂 History</button>
+</div>
+<div id="todaySalesList" class="list-stack" style="margin-top:10px;">
+<div class="empty-state">No sales recorded.</div>
+</div>
+</div>
 
-    <!-- Sales Log for selected date -->
-    <div class="surface">
-      <div class="surface-heading">
-        <h2 id="homeSalesLogTitle">Today's sales log</h2>
-        <button class="link-btn" data-screen="sale">+ Add</button>
-      </div>
-      <div id="todaySalesList" class="list-stack">
-        <div class="empty-state">No sales recorded.</div>
-      </div>
-    </div>
+<details class="surface collapsible">
+<summary>Collections &amp; Expenses <span class="muted">(tap to expand)</span></summary>
+<div class="collapsible-body">
+<div class="surface-heading"><h2>Collections</h2><button class="link-btn" data-screen="credit">Udhaar →</button></div>
+<div id="homeCollectionsList" class="list-stack"><div class="empty-state">No collections.</div></div>
+<div class="spacer-8"></div>
+<div class="surface-heading"><h2>Expenses</h2><button class="link-btn" data-screen="expense">Expense →</button></div>
+<div id="homeExpensesList" class="list-stack"><div class="empty-state">No expenses.</div></div>
+</div>
+</details>
 
-    <!-- Collections & Expenses for selected date -->
-    <div class="surface">
-      <div class="surface-heading">
-        <h2>Collections &amp; Expenses (selected range)</h2>
-        <button class="link-btn" data-screen="credit">Udhaar →</button>
-      </div>
-      <div id="homeCollectionsList" class="list-stack">
-        <div class="empty-state">No collections.</div>
-      </div>
-      <div class="spacer-8"></div>
-      <div id="homeExpensesList" class="list-stack">
-        <div class="empty-state">No expenses.</div>
-      </div>
-    </div>
+<details class="surface collapsible">
+<summary>Credit reminders <span class="muted">(<span id="alertDaysLabel">6</span>+ days)</span></summary>
+<div class="collapsible-body">
+<div id="homeOverdue" class="list-stack"></div>
+</div>
+</details>
 
-    <!-- Credit reminders -->
-    <div class="surface">
-      <div class="surface-heading">
-        <h2>Credit reminders</h2>
-        <small id="alertDaysLabel">6</small>
-      </div>
-      <div id="homeOverdue" class="list-stack"></div>
-    </div>
+<div class="surface end-panel">
+<p>Finish your route</p>
+<button id="endDayBtn" class="secondary-btn" disabled>End day &amp; review</button>
+<button id="reopenDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Reopen last day</button>
+<button id="exportDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Export day file (JSON)</button>
+<div id="endSummary" class="end-summary hidden"></div>
+<button type="button" class="link-btn" style="margin-top:12px;" data-screen="settings">⚙ App Settings &amp; Data Delete</button>
+</div>
+</section>
 
-    <div class="surface end-panel">
-      <p>Finish your route</p>
-      <button id="endDayBtn" class="secondary-btn" disabled>End day &amp; review</button>
-      <button id="reopenDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Reopen last day</button>
-      <button id="exportDayBtn" class="outline-btn hidden" style="margin-top:8px; width:100%">Export day file (JSON)</button>
-      <div id="endSummary" class="end-summary hidden"></div>
-      <button type="button" class="link-btn" style="margin-top:12px;" data-screen="settings">⚙ App Settings &amp; Backup</button>
-    </div>
-  </section>
+<!-- ============ SALE ============ -->
+<section id="screen-sale" class="screen">
+<div class="page-heading">
+<div>
+<p class="eyebrow">TRANSACTION</p>
+<h1 id="saleFormTitle">New sale</h1>
+</div>
+<button class="link-btn" id="backFromSaleBtn">← Back</button>
+</div>
+<div id="convertingOrderBanner" class="order-banner hidden"></div>
+<form id="saleForm" class="surface form-surface">
+<input type="hidden" id="editSaleId" value="">
+<input type="hidden" id="convertingOrderId" value="">
+<label>Shop / customer
+<input type="text" id="shopName" list="shopList" required autocomplete="off">
+</label>
+<datalist id="shopList"></datalist>
+<div class="form-row">
+<label>Big packs <input type="number" id="saleQty" inputmode="numeric" min="1" value="1" required></label>
+<label>Rate per pack <input type="number" id="saleRate" inputmode="decimal" step="1" required></label>
+</div>
+<div class="sale-total"><span>Total sale value</span><b id="saleTotal">Rs. 0</b></div>
+<label>Amount received now (Rs.)
+<input type="number" id="amountReceived" inputmode="decimal" step="1">
+</label>
+<div id="paymentHint" class="payment-hint">Fully paid sale</div>
+<div class="location-row" id="locationBox">
+<div>
+<b id="locationStatus">Optional. Capture GPS when available.</b>
+<small id="locationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
+<a id="locationMapLink" class="map-link" style="display:none;" target="_blank" rel="noopener">Open in Google Maps →</a>
+</div>
+<button type="button" id="captureLocationBtn" class="outline-btn">⌖ GPS</button>
+</div>
+<input type="hidden" id="gpsLat">
+<input type="hidden" id="gpsLng">
+<input type="hidden" id="gpsAccuracy">
+<label>Note (optional) <input type="text" id="saleNote" placeholder="Route, order reference"></label>
+<div class="button-row" style="display:flex; gap:10px; margin-top:15px;">
+<button type="submit" class="primary-btn" id="saveSaleBtn" style="flex:2">Save sale</button>
+<button type="button" id="cancelEditBtn" class="secondary-btn hidden" style="flex:1; background:#64748b;">Cancel</button>
+</div>
+</form>
+<div class="surface">
+<div class="surface-heading"><h2>Quick Kal ka Order?</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Agar dukan aaj maal nahi le raha aur kal/aage ke liye order de raha hai.</p>
+<button type="button" class="outline-btn" style="width:100%" id="quickAddFutureFromSale">+ Save as Future Order Reminder</button>
+</div>
+</section>
 
-  <!-- ============ SALE ============ -->
-  <section id="screen-sale" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">TRANSACTION</p>
-        <h1 id="saleFormTitle">New sale</h1>
-      </div>
-      <button class="link-btn" id="backFromSaleBtn">← Back</button>
-    </div>
+<!-- ============ SALE DETAIL ============ -->
+<section id="screen-sale-detail" class="screen">
+<div class="page-heading">
+<div>
+<p class="eyebrow">SALE DETAILS</p>
+<h1 id="detailShopName">Shop</h1>
+</div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<div id="saleDetailBody" class="surface"></div>
+<div class="surface" id="detailLocationCard"></div>
+<div class="surface">
+<div class="button-row" style="display:flex; gap:10px;">
+<button type="button" id="detailEditBtn" class="primary-btn" style="flex:1">Edit Sale</button>
+<button type="button" id="detailDeleteBtn" class="secondary-btn" style="flex:1; background:var(--red)">Delete Sale</button>
+</div>
+</div>
+</section>
 
-    <div id="convertingOrderBanner" class="order-banner hidden"></div>
+<!-- ============ ORDERS ============ -->
+<section id="screen-orders" class="screen">
+<div class="page-heading">
+<div>
+<p class="eyebrow">ORDER BOOK</p>
+<h1>Kal ke / Future Orders</h1>
+</div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<form id="orderForm" class="surface form-surface compact-form">
+<h2>Add order reminder</h2>
+<label>Shop / customer
+<input type="text" id="orderShopName" list="shopListOrders" required autocomplete="off">
+</label>
+<datalist id="shopListOrders"></datalist>
+<div class="form-row">
+<label>Due date <input type="date" id="orderDueDate" required></label>
+<label>Packs <input type="number" id="orderQty" inputmode="numeric" min="1" value="1"></label>
+</div>
+<div class="form-row">
+<label>Agreed rate (Rs.) <input type="number" id="orderRate" inputmode="decimal" step="1"></label>
+<label>Total <b id="orderTotalPreview" style="padding:12px; background:#f4f8f8; border-radius:8px; font-size:15px;">Rs. 0</b></label>
+</div>
+<label>Note / instruction <input type="text" id="orderNote" placeholder="e.g. Subah 10 baje, 20 packs"></label>
+<div class="location-row" id="orderLocationBox">
+<div>
+<b id="orderLocationStatus">Optional. Capture shop GPS for delivery.</b>
+<small id="orderLocationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
+<a id="orderLocationMapLink" class="map-link" style="display:none;" target="_blank" rel="noopener">Open in Google Maps →</a>
+</div>
+<button type="button" id="captureOrderLocationBtn" class="outline-btn">⌖ GPS</button>
+</div>
+<input type="hidden" id="orderGpsLat">
+<input type="hidden" id="orderGpsLng">
+<input type="hidden" id="orderGpsAccuracy">
+<button type="submit" class="primary-btn">Save order reminder</button>
+</form>
+<div class="surface">
+<div class="surface-heading"><h2>Due Today / Overdue</h2></div>
+<div id="ordersDueList" class="list-stack"><div class="empty-state">No orders due today.</div></div>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>Upcoming</h2></div>
+<div id="ordersUpcomingList" class="list-stack"><div class="empty-state">No upcoming orders.</div></div>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>Completed</h2></div>
+<div id="ordersDoneList" class="list-stack"><div class="empty-state">No completed orders yet.</div></div>
+</div>
+</section>
 
-    <form id="saleForm" class="surface form-surface">
-      <input type="hidden" id="editSaleId" value="">
-      <input type="hidden" id="convertingOrderId" value="">
+<!-- ============ ORDER DETAIL ============ -->
+<section id="screen-order-detail" class="screen">
+<div class="page-heading">
+<div>
+<p class="eyebrow">ORDER DETAILS</p>
+<h1 id="orderDetailShopName">Shop</h1>
+</div>
+<button class="link-btn" data-screen="orders">← Orders</button>
+</div>
+<div id="orderDetailBody" class="surface"></div>
+<div id="orderDetailLocationCard" class="surface"></div>
+<div class="surface">
+<div class="button-row" style="display:flex; flex-direction:column; gap:8px;">
+<button type="button" id="orderDetailDeliverBtn" class="primary-btn">Deliver / Convert to Sale</button>
+<div style="display:flex; gap:8px;">
+<button type="button" id="orderDetailEditBtn" class="outline-btn" style="flex:1">Edit Order</button>
+<button type="button" id="orderDetailDoneBtn" class="outline-btn" style="flex:1">Mark Done</button>
+</div>
+<button type="button" id="orderDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Order</button>
+</div>
+</div>
+</section>
 
-      <label>Shop / customer
-        <input type="text" id="shopName" list="shopList" required autocomplete="off">
-      </label>
-      <datalist id="shopList"></datalist>
+<!-- ============ CREDIT / UDHAAR ============ -->
+<section id="screen-credit" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">UDHAAR</p><h1>Credit ledger</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<div class="surface credit-total">
+<small>Total outstanding</small>
+<strong id="totalOutstanding">Rs. 0</strong>
+<span id="overdueCount">0 overdue accounts</span>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>Collect payment</h2></div>
+<form id="collectionForm" class="compact-form">
+<label>Customer <select id="collectionShop" required></select></label>
+<label>Amount (Rs.) <input type="number" id="collectionAmount" inputmode="decimal" step="1" required></label>
+<button type="submit" class="primary-btn">Save collection</button>
+</form>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>Collections History</h2></div>
+<div id="todayCollectionsList" class="list-stack"><div class="empty-state">No collections.</div></div>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>Outstanding accounts</h2></div>
+<div id="creditList" class="list-stack"><div class="empty-state">No customer credit outstanding.</div></div>
+</div>
+</section>
 
-      <div class="form-row">
-        <label>Big packs
-          <input type="number" id="saleQty" inputmode="numeric" min="1" value="1" required>
-        </label>
-        <label>Rate per pack
-          <input type="number" id="saleRate" inputmode="decimal" step="1" required>
-        </label>
-      </div>
+<!-- ============ EXPENSE ============ -->
+<section id="screen-expense" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">EXPENSES</p><h1>Add expense</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<form id="expenseForm" class="surface form-surface compact-form">
+<label>Category
+<select id="expenseCategory" required>
+<option value="Petrol">Petrol</option>
+<option value="Food">Food</option>
+<option value="Repair">Repair</option>
+<option value="Other">Other</option>
+</select>
+</label>
+<label>Amount (Rs.) <input type="number" id="expenseAmount" inputmode="decimal" step="1" required></label>
+<label>Description <input type="text" id="expenseDescription" placeholder="Optional note"></label>
+<button type="submit" class="primary-btn">Save expense</button>
+</form>
+<div class="surface">
+<div class="surface-heading"><h2 id="expenseListTitle">Expenses</h2></div>
+<div id="expenseList" class="list-stack"><div class="empty-state">No expenses recorded.</div></div>
+</div>
+</section>
 
-      <div class="sale-total">
-        <span>Total sale value</span>
-        <b id="saleTotal">Rs. 0</b>
-      </div>
+<!-- ============ SHOPS ============ -->
+<section id="screen-shops" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">CUSTOMERS</p><h1>Shop list</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<form id="shopForm" class="surface form-surface compact-form">
+<h2>Add shop</h2>
+<label>Shop name <input type="text" id="newShopName" required></label>
+<label>Meta (area / owner / phone) <input type="text" id="newShopMeta" placeholder="Area, owner"></label>
+<button type="submit" class="primary-btn">Add shop</button>
+</form>
+<div class="surface">
+<div class="surface-heading"><h2>Directory</h2><small class="muted">Tap shop for details</small></div>
+<div id="shopDirectory" class="list-stack"><div class="empty-state">No shops saved yet.</div></div>
+</div>
+</section>
 
-      <label>Amount received now (Rs.)
-        <input type="number" id="amountReceived" inputmode="decimal" step="1">
-      </label>
-      <div id="paymentHint" class="payment-hint">Fully paid sale</div>
+<!-- ============ SHOP DETAIL ============ -->
+<section id="screen-shop-detail" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">SHOP HISTORY</p><h1 id="shopDetailName">Shop</h1></div>
+<button class="link-btn" data-screen="shops">← Shops</button>
+</div>
+<div id="shopDetailBody" class="surface"></div>
+<div class="surface"><div class="surface-heading"><h2>Sales History</h2></div><div id="shopDetailSales" class="list-stack"></div></div>
+<div class="surface"><div class="surface-heading"><h2>Collections History</h2></div><div id="shopDetailPayments" class="list-stack"></div></div>
+<div class="surface"><div class="surface-heading"><h2>Orders History</h2></div><div id="shopDetailOrders" class="list-stack"></div></div>
+<div class="surface"><button type="button" id="shopDetailEditBtn" class="primary-btn">Edit / Rename Shop</button></div>
+</section>
 
-      <div class="location-row" id="locationBox">
-        <div>
-          <b id="locationStatus">Optional. Capture GPS when available.</b>
-          <small id="locationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
-          <a id="locationMapLink" class="map-link" style="display:none;" target="_blank" rel="noopener">Open in Google Maps →</a>
-        </div>
-        <button type="button" id="captureLocationBtn" class="outline-btn">⌖ GPS</button>
-      </div>
-      <input type="hidden" id="gpsLat">
-      <input type="hidden" id="gpsLng">
-      <input type="hidden" id="gpsAccuracy">
+<!-- ============ PAYMENT DETAIL ============ -->
+<section id="screen-payment-detail" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">COLLECTION DETAIL</p><h1 id="paymentDetailShop">Shop</h1></div>
+<button class="link-btn" data-screen="credit">← Udhaar</button>
+</div>
+<div id="paymentDetailBody" class="surface"></div>
+<div class="surface"><button type="button" id="paymentDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Collection</button></div>
+</section>
 
-      <label>Note (optional)
-        <input type="text" id="saleNote" placeholder="Route, order reference">
-      </label>
+<!-- ============ EXPENSE DETAIL ============ -->
+<section id="screen-expense-detail" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">EXPENSE DETAIL</p><h1 id="expenseDetailTitle">Expense</h1></div>
+<button class="link-btn" data-screen="expense">← Expense</button>
+</div>
+<div id="expenseDetailBody" class="surface"></div>
+<div class="surface"><button type="button" id="expenseDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Expense</button></div>
+</section>
 
-      <div class="button-row" style="display:flex; gap:10px; margin-top:15px;">
-        <button type="submit" class="primary-btn" id="saveSaleBtn" style="flex:2">Save sale</button>
-        <button type="button" id="cancelEditBtn" class="secondary-btn hidden" style="flex:1; background:#64748b;">Cancel</button>
-      </div>
-    </form>
+<!-- ============ FULL HISTORY ============ -->
+<section id="screen-history" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">OLD DATA / HISTORY</p><h1>Full History</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<div class="surface form-surface compact-form">
+<label>Select range / date <select id="historyRangeSelect"></select></label>
+<div id="historySummaryBox" class="end-summary" style="margin-top:0; border-top:0; padding-top:0;"></div>
+</div>
+<div class="surface"><div class="surface-heading"><h2>Sales</h2></div><div id="historySalesList" class="list-stack"></div></div>
+<div class="surface"><div class="surface-heading"><h2>Collections</h2></div><div id="historyPaymentsList" class="list-stack"></div></div>
+<div class="surface"><div class="surface-heading"><h2>Expenses</h2></div><div id="historyExpensesList" class="list-stack"></div></div>
+<div class="surface"><div class="surface-heading"><h2>Orders</h2></div><div id="historyOrdersList" class="list-stack"></div></div>
+</section>
 
-    <div class="surface">
-      <div class="surface-heading"><h2>Quick Kal ka Order?</h2></div>
-      <p class="tiny-note" style="margin-bottom:10px">Dukan aaj maal nahi le raha aur kal/aage ke liye order de raha hai? Yahan reminder save karein.</p>
-      <button type="button" class="outline-btn" style="width:100%" id="quickAddFutureFromSale">+ Save as Future Order Reminder</button>
-    </div>
-  </section>
+<!-- ============ REPORTS ============ -->
+<section id="screen-report" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">REPORTS &amp; EXPORT</p><h1>Supplier / Malik</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<div class="surface form-surface compact-form">
+<label>Report range / date <select id="reportRangeSelect"></select></label>
+<div id="reportPreview" style="margin-top:10px;"></div>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>📁 Save to Salesman Folder</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Folder choose karein — app uske andar <b>Salesman-&lt;Name&gt;</b> folder bana kar JSON + CSV + Reports save karega.</p>
+<button type="button" class="primary-btn" id="saveAllToFolderBtn">📁 Choose Folder &amp; Save All Sales Data</button>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>🚚 Supplier Order &amp; Supply Sheet</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Shop, Location/Maps, Product, Packs, Agreed Rate/Total, Due Date, Note. (Koi cash/expense/udhaar nahi).</p>
+<div class="quick-grid">
+<button type="button" class="primary-btn" id="downloadSupplierReportBtn">📄 Supplier Sheet (PDF)</button>
+<button type="button" class="outline-btn" id="downloadSupplierCsvBtn" style="width:100%">📊 Supplier CSV</button>
+</div>
+</div>
+<div class="surface">
+<div class="surface-heading"><h2>🏢 Malik / Manufacturer Data</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Poora business data (Sales, Cash, Udhaar, Collections, Expenses, Orders, Locations).</p>
+<div class="quick-grid">
+<button type="button" class="primary-btn" id="downloadMalikJsonBtn">⬇ Malik Full JSON</button>
+<button type="button" class="outline-btn" id="downloadMalikReportBtn" style="width:100%">📄 Full Report (PDF)</button>
+<button type="button" class="outline-btn" id="downloadShopCsvBtn" style="width:100%">📊 Shop Ledger CSV</button>
+<button type="button" class="outline-btn" id="downloadSalesCsvBtn" style="width:100%">📊 Sales CSV</button>
+<button type="button" class="outline-btn" id="downloadExpensesCsvBtn" style="width:100%">📊 Expenses CSV</button>
+<button type="button" class="outline-btn" id="downloadOrdersCsvBtn" style="width:100%">📊 Orders CSV</button>
+</div>
+</div>
+</section>
 
-  <!-- ============ SALE DETAIL ============ -->
-  <section id="screen-sale-detail" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">SALE DETAILS</p>
-        <h1 id="detailShopName">Shop</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-    <div id="saleDetailBody" class="surface"></div>
-    <div class="surface" id="detailLocationCard"></div>
-    <div class="surface">
-      <div class="button-row" style="display:flex; gap:10px;">
-        <button type="button" id="detailEditBtn" class="primary-btn" style="flex:1">Edit Sale</button>
-        <button type="button" id="detailDeleteBtn" class="secondary-btn" style="flex:1; background:var(--red)">Delete Sale</button>
-      </div>
-    </div>
-  </section>
+<!-- ============ SETTINGS ============ -->
+<section id="screen-settings" class="screen">
+<div class="page-heading">
+<div><p class="eyebrow">SETTINGS</p><h1>App settings</h1></div>
+<button class="link-btn" data-screen="home">← Home</button>
+</div>
+<form id="settingsForm" class="surface form-surface compact-form">
+<label>Salesman Name (folder / report ke liye)
+<input type="text" id="salesmanName" required placeholder="e.g. Ahmed">
+</label>
+<label>Default rate per pack <input type="number" id="defaultRate" inputmode="decimal" step="1" required></label>
+<label>Credit overdue days <input type="number" id="creditDays" inputmode="numeric" min="1" required></label>
+<label>Device name <input type="text" id="deviceName" required></label>
+<label>Product name <input type="text" id="productName" required></label>
+<button type="submit" class="primary-btn">Save settings</button>
+</form>
+<div class="surface">
+<div class="surface-heading"><h2>Backup &amp; Restore</h2></div>
+<button id="exportAllBtn" class="outline-btn" style="width:100%; margin-bottom:8px;">⬇ Export full data (JSON)</button>
+<label class="outline-btn" style="display:block; text-align:center; width:100%; cursor:pointer;">
+⬆ Import / Restore JSON Backup
+<input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;">
+</label>
+</div>
+<div class="surface danger-zone">
+<div class="surface-heading"><h2>🗑 Data Delete (App Database)</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Yeh data phone ki local database se permanently delete karega.</p>
+<div class="quick-grid">
+<button type="button" class="outline-btn" id="deleteAllSalesBtn" style="width:100%">Delete All Sales</button>
+<button type="button" class="outline-btn" id="deleteAllPaymentsBtn" style="width:100%">Delete All Collections</button>
+<button type="button" class="outline-btn" id="deleteAllExpensesBtn" style="width:100%">Delete All Expenses</button>
+<button type="button" class="outline-btn" id="deleteAllOrdersBtn" style="width:100%">Delete All Orders</button>
+<button type="button" class="outline-btn" id="deleteAllShopsBtn" style="width:100%">Delete All Shops</button>
+</div>
+<div class="spacer-8"></div>
+<button type="button" class="secondary-btn" id="clearAllDataBtn" style="background:var(--red); width:100%">⚠ Clear ALL Data (Fresh Start)</button>
+</div>
+</section>
 
-  <!-- ============ ORDERS / FUTURE REMINDERS ============ -->
-  <section id="screen-orders" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">ORDER BOOK</p>
-        <h1>Kal ke / Future Orders</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <form id="orderForm" class="surface form-surface compact-form">
-      <h2>Add order reminder</h2>
-      <label>Shop / customer
-        <input type="text" id="orderShopName" list="shopListOrders" required autocomplete="off">
-      </label>
-      <datalist id="shopListOrders"></datalist>
-      <div class="form-row">
-        <label>Delivery / Due date
-          <input type="date" id="orderDueDate" required>
-        </label>
-        <label>Packs
-          <input type="number" id="orderQty" inputmode="numeric" min="1" value="1">
-        </label>
-      </div>
-      <div class="form-row">
-        <label>Agreed rate / price per pack (Rs.)
-          <input type="number" id="orderRate" inputmode="decimal" step="1">
-        </label>
-        <label>Estimated total
-          <b id="orderTotalPreview" style="padding:12px; background:#f4f8f8; border-radius:8px; font-size:15px;">Rs. 0</b>
-        </label>
-      </div>
-      <label>Note / instruction
-        <input type="text" id="orderNote" placeholder="e.g. Subah 10 baje, 20 packs">
-      </label>
-
-      <!-- GPS for Order -->
-      <div class="location-row" id="orderLocationBox">
-        <div>
-          <b id="orderLocationStatus">Optional. Capture shop GPS for delivery.</b>
-          <small id="orderLocationCoords" style="display:none; color:var(--teal); font-family:monospace;"></small>
-          <a id="orderLocationMapLink" class="map-link" style="display:none;" target="_blank" rel="noopener">Open in Google Maps →</a>
-        </div>
-        <button type="button" id="captureOrderLocationBtn" class="outline-btn">⌖ GPS</button>
-      </div>
-      <input type="hidden" id="orderGpsLat">
-      <input type="hidden" id="orderGpsLng">
-      <input type="hidden" id="orderGpsAccuracy">
-
-      <button type="submit" class="primary-btn">Save order reminder</button>
-    </form>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Due Today / Overdue</h2></div>
-      <div id="ordersDueList" class="list-stack">
-        <div class="empty-state">No orders due today.</div>
-      </div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Upcoming</h2></div>
-      <div id="ordersUpcomingList" class="list-stack">
-        <div class="empty-state">No upcoming orders.</div>
-      </div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Completed / Done</h2></div>
-      <div id="ordersDoneList" class="list-stack">
-        <div class="empty-state">No completed orders yet.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ ORDER DETAIL ============ -->
-  <section id="screen-order-detail" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">ORDER DETAILS</p>
-        <h1 id="orderDetailShopName">Shop</h1>
-      </div>
-      <button class="link-btn" data-screen="orders">← Orders</button>
-    </div>
-    <div id="orderDetailBody" class="surface"></div>
-    <div id="orderDetailLocationCard" class="surface"></div>
-    <div class="surface">
-      <div class="button-row" style="display:flex; flex-direction:column; gap:8px;">
-        <button type="button" id="orderDetailDeliverBtn" class="primary-btn">Deliver / Convert to Sale</button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" id="orderDetailEditBtn" class="outline-btn" style="flex:1">Edit Order</button>
-          <button type="button" id="orderDetailDoneBtn" class="outline-btn" style="flex:1">Mark Done</button>
-        </div>
-        <button type="button" id="orderDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Order</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ CREDIT / UDHAAR ============ -->
-  <section id="screen-credit" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">UDHAAR</p>
-        <h1>Credit ledger</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <div class="surface credit-total">
-      <small>Total outstanding</small>
-      <strong id="totalOutstanding">Rs. 0</strong>
-      <span id="overdueCount">0 overdue accounts</span>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Collect payment</h2></div>
-      <form id="collectionForm" class="compact-form">
-        <label>Customer
-          <select id="collectionShop" required></select>
-        </label>
-        <label>Amount (Rs.)
-          <input type="number" id="collectionAmount" inputmode="decimal" step="1" required>
-        </label>
-        <button type="submit" class="primary-btn">Save collection</button>
-      </form>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Collections (selected/all)</h2></div>
-      <div id="todayCollectionsList" class="list-stack">
-        <div class="empty-state">No collections.</div>
-      </div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Outstanding accounts</h2></div>
-      <div id="creditList" class="list-stack">
-        <div class="empty-state">No customer credit outstanding.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ EXPENSE ============ -->
-  <section id="screen-expense" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">EXPENSES</p>
-        <h1>Add expense</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <form id="expenseForm" class="surface form-surface compact-form">
-      <label>Category
-        <select id="expenseCategory" required>
-          <option value="Petrol">Petrol</option>
-          <option value="Food">Food</option>
-          <option value="Repair">Repair</option>
-          <option value="Other">Other</option>
-        </select>
-      </label>
-      <label>Amount (Rs.)
-        <input type="number" id="expenseAmount" inputmode="decimal" step="1" required>
-      </label>
-      <label>Description
-        <input type="text" id="expenseDescription" placeholder="Optional note">
-      </label>
-      <button type="submit" class="primary-btn">Save expense</button>
-    </form>
-
-    <div class="surface">
-      <div class="surface-heading">
-        <h2 id="expenseListTitle">Today's expenses</h2>
-      </div>
-      <div id="expenseList" class="list-stack">
-        <div class="empty-state">No expenses recorded.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ SHOPS ============ -->
-  <section id="screen-shops" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">CUSTOMERS</p>
-        <h1>Shop list</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <form id="shopForm" class="surface form-surface compact-form">
-      <h2>Add shop</h2>
-      <label>Shop name
-        <input type="text" id="newShopName" required>
-      </label>
-      <label>Meta (area / owner / phone)
-        <input type="text" id="newShopMeta" placeholder="Area, owner">
-      </label>
-      <button type="submit" class="primary-btn">Add shop</button>
-    </form>
-
-    <div class="surface">
-      <div class="surface-heading">
-        <h2>Directory</h2>
-        <small class="muted">Tap shop for full details</small>
-      </div>
-      <div id="shopDirectory" class="list-stack">
-        <div class="empty-state">No shops saved yet.</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ SHOP DETAIL ============ -->
-  <section id="screen-shop-detail" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">SHOP HISTORY</p>
-        <h1 id="shopDetailName">Shop</h1>
-      </div>
-      <button class="link-btn" data-screen="shops">← Shops</button>
-    </div>
-    <div id="shopDetailBody" class="surface"></div>
-    <div class="surface">
-      <div class="surface-heading"><h2>Sales History</h2></div>
-      <div id="shopDetailSales" class="list-stack"></div>
-    </div>
-    <div class="surface">
-      <div class="surface-heading"><h2>Collections History</h2></div>
-      <div id="shopDetailPayments" class="list-stack"></div>
-    </div>
-    <div class="surface">
-      <div class="surface-heading"><h2>Orders History</h2></div>
-      <div id="shopDetailOrders" class="list-stack"></div>
-    </div>
-    <div class="surface">
-      <button type="button" id="shopDetailEditBtn" class="primary-btn">Edit / Rename Shop</button>
-    </div>
-  </section>
-
-  <!-- ============ PAYMENT & EXPENSE DETAIL SCREENS ============ -->
-  <section id="screen-payment-detail" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">COLLECTION DETAIL</p>
-        <h1 id="paymentDetailShop">Shop</h1>
-      </div>
-      <button class="link-btn" data-screen="credit">← Udhaar</button>
-    </div>
-    <div id="paymentDetailBody" class="surface"></div>
-    <div class="surface">
-      <button type="button" id="paymentDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Collection</button>
-    </div>
-  </section>
-
-  <section id="screen-expense-detail" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">EXPENSE DETAIL</p>
-        <h1 id="expenseDetailTitle">Expense</h1>
-      </div>
-      <button class="link-btn" data-screen="expense">← Expense</button>
-    </div>
-    <div id="expenseDetailBody" class="surface"></div>
-    <div class="surface">
-      <button type="button" id="expenseDetailDeleteBtn" class="secondary-btn" style="background:var(--red)">Delete Expense</button>
-    </div>
-  </section>
-
-  <!-- ============ FULL HISTORY (OLD DATA) ============ -->
-  <section id="screen-history" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">OLD DATA / HISTORY</p>
-        <h1>Full History</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <div class="surface form-surface compact-form">
-      <label>Select range / date
-        <select id="historyRangeSelect"></select>
-      </label>
-      <div id="historySummaryBox" class="end-summary" style="margin-top:0; border-top:0; padding-top:0;"></div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Sales</h2></div>
-      <div id="historySalesList" class="list-stack"></div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Collections</h2></div>
-      <div id="historyPaymentsList" class="list-stack"></div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Expenses</h2></div>
-      <div id="historyExpensesList" class="list-stack"></div>
-    </div>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Orders</h2></div>
-      <div id="historyOrdersList" class="list-stack"></div>
-    </div>
-  </section>
-
-  <!-- ============ REPORTS & EXPORT ============ -->
-  <section id="screen-report" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">REPORTS &amp; EXPORT</p>
-        <h1>Supplier / Malik</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <div class="surface form-surface compact-form">
-      <label>Report range / date
-        <select id="reportRangeSelect"></select>
-      </label>
-      <div id="reportPreview" style="margin-top:10px;"></div>
-    </div>
-
-    <!-- Supplier section -->
-    <div class="surface">
-      <div class="surface-heading"><h2>🚚 Supplier Order &amp; Supply Sheet</h2></div>
-      <p class="tiny-note" style="margin-bottom:10px">Sirf supply/order details (Shop, Location/Maps, Product, Packs, Agreed Price, Due Date, Note). Koi cash/expense/udhaar nahi.</p>
-      <div class="quick-grid">
-        <button type="button" class="primary-btn" id="downloadSupplierReportBtn">📄 Supplier Sheet (Print/PDF)</button>
-        <button type="button" class="outline-btn" id="downloadSupplierCsvBtn" style="width:100%">📊 Supplier Orders CSV</button>
-      </div>
-    </div>
-
-    <!-- Malik / Owner section -->
-    <div class="surface">
-      <div class="surface-heading"><h2>🏢 Malik / Manufacturer Integration Data</h2></div>
-      <p class="tiny-note" style="margin-bottom:10px">Poora business data (Sales, Cash, Udhaar, Collections, Expenses, Orders, Locations) Malik ki app ke liye.</p>
-      <div class="quick-grid">
-        <button type="button" class="primary-btn" id="downloadMalikJsonBtn">⬇ Malik Full JSON</button>
-        <button type="button" class="outline-btn" id="downloadMalikReportBtn" style="width:100%">📄 Full Business Report (PDF)</button>
-        <button type="button" class="outline-btn" id="downloadShopCsvBtn" style="width:100%">📊 Shop Ledger CSV</button>
-        <button type="button" class="outline-btn" id="downloadSalesCsvBtn" style="width:100%">📊 Sales CSV</button>
-        <button type="button" class="outline-btn" id="downloadExpensesCsvBtn" style="width:100%">📊 Expenses CSV</button>
-        <button type="button" class="outline-btn" id="downloadOrdersCsvBtn" style="width:100%">📊 Orders CSV</button>
-      </div>
-      <p class="tiny-note">Malik ka app Full JSON seedha import kar sakta hai.</p>
-    </div>
-  </section>
-
-  <!-- ============ SETTINGS ============ -->
-  <section id="screen-settings" class="screen">
-    <div class="page-heading">
-      <div>
-        <p class="eyebrow">SETTINGS</p>
-        <h1>App settings</h1>
-      </div>
-      <button class="link-btn" data-screen="home">← Home</button>
-    </div>
-
-    <form id="settingsForm" class="surface form-surface compact-form">
-      <label>Default rate per pack
-        <input type="number" id="defaultRate" inputmode="decimal" step="1" required>
-      </label>
-      <label>Credit overdue days
-        <input type="number" id="creditDays" inputmode="numeric" min="1" required>
-      </label>
-      <label>Device name
-        <input type="text" id="deviceName" required>
-      </label>
-      <label>Product name
-        <input type="text" id="productName" required>
-      </label>
-      <button type="submit" class="primary-btn">Save settings</button>
-    </form>
-
-    <div class="surface">
-      <div class="surface-heading"><h2>Backup &amp; Restore</h2></div>
-      <button id="exportAllBtn" class="outline-btn" style="width:100%; margin-bottom:8px;">⬇ Export full data (JSON)</button>
-      <label class="outline-btn" style="display:block; text-align:center; width:100%; cursor:pointer;">
-        ⬆ Import / Restore JSON Backup
-        <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;">
-      </label>
-      <p class="tiny-note">Import karne par purana data merge/restore ho jayega.</p>
-    </div>
-  </section>
-
-  <nav class="bottom-nav">
-    <button data-screen="home" class="active"><span>⌂</span><small>Home</small></button>
-    <button data-screen="sale"><span>＋</span><small>Sale</small></button>
-    <button data-screen="expense"><span>−</span><small>Expense</small></button>
-    <button data-screen="credit"><span>◷</span><small>Udhaar</small></button>
-    <button data-screen="orders"><span>📅</span><small>Orders</small></button>
-  </nav>
-
-  <div id="toast" class="toast"></div>
+<nav class="bottom-nav">
+<button data-screen="home" class="active"><span>⌂</span><small>Home</small></button>
+<button data-screen="sale"><span>＋</span><small>Sale</small></button>
+<button data-screen="expense"><span>−</span><small>Expense</small></button>
+<button data-screen="credit"><span>◷</span><small>Udhaar</small></button>
+<button data-screen="orders"><span>📅</span><small>Orders</small></button>
+</nav>
+<div id="toast" class="toast"></div>
 </main>
-
 <script src="./app.js"></script>
 </body>
 </html>
