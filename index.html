@@ -177,6 +177,7 @@
 <div id="saleDetailBody" class="surface"></div>
 <div class="surface" id="detailLocationCard"></div>
 <div class="surface">
+<button type="button" id="detailReceiptBtn" class="outline-btn" style="width:100%; margin-bottom:10px;">🧾 Print / Save Receipt (PDF)</button>
 <div class="button-row" style="display:flex; gap:10px;">
 <button type="button" id="detailEditBtn" class="primary-btn" style="flex:1">Edit Sale</button>
 <button type="button" id="detailDeleteBtn" class="secondary-btn" style="flex:1; background:var(--red)">Delete Sale</button>
@@ -382,7 +383,7 @@
 <!-- ============ REPORTS ============ -->
 <section id="screen-report" class="screen">
 <div class="page-heading">
-<div><p class="eyebrow">REPORTS &amp; EXPORT</p><h1>Supplier / Malik</h1></div>
+<div><p class="eyebrow">REPORTS &amp; EXPORT</p><h1>Custom Export</h1></div>
 <button class="link-btn" data-screen="home">← Home</button>
 </div>
 <div class="surface form-surface compact-form">
@@ -390,29 +391,19 @@
 <div id="reportPreview" style="margin-top:10px;"></div>
 </div>
 <div class="surface">
-<div class="surface-heading"><h2>📁 Save to Salesman Folder</h2></div>
-<p class="tiny-note" style="margin-bottom:10px">Folder choose karein — app uske andar <b>Salesman-&lt;Name&gt;</b> folder bana kar JSON + CSV + Reports save karega.</p>
-<button type="button" class="primary-btn" id="saveAllToFolderBtn">📁 Choose Folder &amp; Save All Sales Data</button>
+<div class="surface-heading"><h2>🎛 Apni marzi ka data select karein</h2></div>
+<p class="tiny-note" style="margin-bottom:10px">Jo jo chahiye sirf wahi check karein — <b>sirf wahi download hoga</b>. Koi majboori nahi.</p>
+<div class="export-checks">
+<label><input type="checkbox" id="expSalesCsv" checked> Sales CSV</label>
+<label><input type="checkbox" id="expShopCsv"> Shop Ledger CSV</label>
+<label><input type="checkbox" id="expExpCsv"> Expenses CSV</label>
+<label><input type="checkbox" id="expOrdCsv"> Orders CSV</label>
+<label><input type="checkbox" id="expSupplier"> Supplier Sheet (PDF)</label>
+<label><input type="checkbox" id="expMalik"> Malik Report (PDF)</label>
+<label><input type="checkbox" id="expJson"> Full JSON Backup</label>
 </div>
-<div class="surface">
-<div class="surface-heading"><h2>🚚 Supplier Order &amp; Supply Sheet</h2></div>
-<p class="tiny-note" style="margin-bottom:10px">Shop, Location/Maps, Product, Packs, Agreed Rate/Total, Due Date, Note. (Koi cash/expense/udhaar nahi).</p>
-<div class="quick-grid">
-<button type="button" class="primary-btn" id="downloadSupplierReportBtn">📄 Supplier Sheet (PDF)</button>
-<button type="button" class="outline-btn" id="downloadSupplierCsvBtn" style="width:100%">📊 Supplier CSV</button>
-</div>
-</div>
-<div class="surface">
-<div class="surface-heading"><h2>🏢 Malik / Manufacturer Data</h2></div>
-<p class="tiny-note" style="margin-bottom:10px">Poora business data (Sales, Cash, Udhaar, Collections, Expenses, Orders, Locations).</p>
-<div class="quick-grid">
-<button type="button" class="primary-btn" id="downloadMalikJsonBtn">⬇ Malik Full JSON</button>
-<button type="button" class="outline-btn" id="downloadMalikReportBtn" style="width:100%">📄 Full Report (PDF)</button>
-<button type="button" class="outline-btn" id="downloadShopCsvBtn" style="width:100%">📊 Shop Ledger CSV</button>
-<button type="button" class="outline-btn" id="downloadSalesCsvBtn" style="width:100%">📊 Sales CSV</button>
-<button type="button" class="outline-btn" id="downloadExpensesCsvBtn" style="width:100%">📊 Expenses CSV</button>
-<button type="button" class="outline-btn" id="downloadOrdersCsvBtn" style="width:100%">📊 Orders CSV</button>
-</div>
+<button type="button" class="primary-btn" id="downloadSelectedBtn">⬇ Download Selected Files</button>
+<button type="button" class="outline-btn" id="saveSelectedToFolderBtn" style="width:100%; margin-top:8px;">📁 Save Selected to Salesman Folder</button>
 </div>
 </section>
 
