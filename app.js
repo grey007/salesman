@@ -1,9 +1,5 @@
 'use strict';
-/* MS Goods — Salesman PWA (v8)
-   - Session-based filtering (subah/shaam alag reports)
-   - Time column in exports (Sales CSV, Supplier CSV, Expenses CSV, Malik report)
-   - All previous v7 features intact
-*/
+/* MS Goods — Salesman PWA (v9): receipt + custom selection export */
 const $ = id => document.getElementById(id);
 const localDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -162,29 +158,19 @@ function balances() {
 /* ---------- Range filter (date OR session) ---------- */
 function isSessionRange(r) { return r && r.startsWith('session:'); }
 function getSessionId(r) { return isSessionRange(r) ? r.slice(8) : null; }
-
 function filterByRange(list, range) {
   if (!range || range === 'ALL') return list;
   if (range === 'NONE') return [];
-  if (isSessionRange(range)) {
-    const sid = getSessionId(range);
-    return list.filter(x => x.sessionId === sid);
-  }
+  if (isSessionRange(range)) { const sid = getSessionId(range); return list.filter(x => x.sessionId === sid); }
   return list.filter(x => x.date === range);
 }
-
 function filterOrdersByRange(range) {
   if (!range || range === 'ALL') return state.orders;
   if (range === 'NONE') return [];
-  if (isSessionRange(range)) {
-    const sid = getSessionId(range);
-    return state.orders.filter(o => o.sessionId === sid);
-  }
+  if (isSessionRange(range)) { const sid = getSessionId(range); return state.orders.filter(o => o.sessionId === sid); }
   return state.orders.filter(o => o.dueDate === range || (o.createdAt && o.createdAt.slice(0, 10) === range));
 }
-
 function getHomeSelectedDate() { return $('homeDateSelect')?.value || today(); }
-
 function getRangeLabel(f) {
   if (!f || f === 'ALL') return 'All History';
   if (f === 'NONE') return 'None (Dashboard 00)';
@@ -198,7 +184,7 @@ function getRangeLabel(f) {
   return dateText(f);
 }
 
-/* ---------- Date selectors (includes sessions) ---------- */
+/* ---------- Date selectors ---------- */
 function populateDateSelectors() {
   const ds = new Set([today(), yesterday()]);
   state.sessions.forEach(s => s.date && ds.add(s.date));
@@ -206,24 +192,18 @@ function populateDateSelectors() {
   state.payments.forEach(p => p.date && ds.add(p.date));
   state.expenses.forEach(e => e.date && ds.add(e.date));
   const sorted = [...ds].sort((a, b) => b.localeCompare(a));
-
   const build = () => {
     let h = `<option value="${today()}">Today (${shortDateText(today())})</option>`;
     h += `<option value="${yesterday()}">Yesterday (${shortDateText(yesterday())})</option>`;
-    // Sessions (newest first) — labelled with time so subah/shaam pehchaan saken
     const sessionsSorted = [...state.sessions].sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || ''));
     sessionsSorted.forEach(s => {
-      if (s.startedAt) {
-        const label = `${dateText(s.date)} ${timeText(s.startedAt)} · ${s.status || 'day'}`;
-        h += `<option value="session:${s.id}">${label}</option>`;
-      }
+      if (s.startedAt) h += `<option value="session:${s.id}">${dateText(s.date)} ${timeText(s.startedAt)} · ${s.status || 'day'}</option>`;
     });
     sorted.forEach(d => { if (d !== today() && d !== yesterday()) h += `<option value="${d}">${dateText(d)}</option>`; });
     h += `<option value="ALL">All History</option>`;
     h += `<option value="NONE">None (0 / Hide)</option>`;
     return h;
   };
-
   const homeSel = $('homeDateSelect');
   if (homeSel) {
     const prev = homeSel.value || today();
@@ -932,7 +912,7 @@ $('homeDateSelect')?.addEventListener('change', () => { renderHome(); renderExpe
 $('historyRangeSelect')?.addEventListener('change', () => renderHistoryScreen());
 $('reportRangeSelect')?.addEventListener('change', () => renderReportScreen());
 
-/* ---------- Export / Folder save ---------- */
+/* ---------- Export helpers ---------- */
 function downloadBlob(content, filename, mime) {
   const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = filename;
@@ -1021,12 +1001,7 @@ function renderReportScreen() {
 }
 
 function getSupplierOrdersData(range) {
-  const orders = state.orders.filter(o => {
-    if (!range || range === 'ALL') return true;
-    if (range === 'NONE') return false;
-    if (isSessionRange(range)) return o.sessionId === getSessionId(range);
-    return o.dueDate === range || (o.createdAt && o.createdAt.slice(0, 10) === range);
-  });
+  const orders = filterOrdersByRange(range);
   const sales = filterByRange(state.sales, range);
   const lines = [];
   orders.forEach(o => {
@@ -1035,8 +1010,7 @@ function getSupplierOrdersData(range) {
       source: o.status === 'done' ? 'Order (Done)' : 'Future Order', shopName: so ? so.name : o.shopName, meta: so?.meta || '',
       product: state.settings.productName, packs: Number(o.quantity || 0), rate: Number(o.unitPrice || 0),
       total: Number(o.totalAmount || (Number(o.quantity || 0) * Number(o.unitPrice || 0))),
-      date: o.dueDate, time: timeText(o.createdAt),
-      note: o.note || '',
+      date: o.dueDate, time: timeText(o.createdAt), note: o.note || '',
       location: (o.latitude && o.longitude) ? `${Number(o.latitude).toFixed(5)}, ${Number(o.longitude).toFixed(5)}` : '—',
       mapsLink: mapsLinkFor(o.latitude, o.longitude) || ''
     });
@@ -1098,137 +1072,114 @@ function buildMalikReportHtml(data) {
 </body></html>`;
 }
 
-function getAllExportFiles(range) {
+/* ---------- Branded Receipt ---------- */
+function buildReceiptHtml(sale) {
+  const shopObj = findShopObj(sale.shopId, sale.shopName);
+  const mapsUrl = mapsLinkFor(sale.latitude, sale.longitude);
+  const bal = balances().find(b => (shopObj && b.shopId === shopObj.id) || cleanName(b.shopName).toLowerCase() === cleanName(sale.shopName).toLowerCase());
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Receipt — ${escapeHtml(sale.shopName)}</title>
+<style>body{font-family:system-ui,sans-serif;color:#172c38;margin:28px;font-size:13px;background:#f1f5f6}
+.card{max-width:420px;margin:0 auto;background:#fff;border:1px solid #dfe7ea;border-radius:14px;padding:22px}
+.brand{display:flex;align-items:center;gap:10px;border-bottom:2px solid #142b3b;padding-bottom:12px;margin-bottom:14px}
+.logo{width:40px;height:40px;border-radius:10px;background:#142b3b;color:#e5f2ef;display:grid;place-items:center;font-weight:900;font-size:17px}
+.brand h1{font-size:16px;margin:0;letter-spacing:.06em}
+.brand small{color:#6c7d87;font-size:10px;letter-spacing:.14em}
+.meta{display:flex;justify-content:space-between;font-size:11px;color:#6c7d87;margin-bottom:12px}
+.shop{background:#f4f8f9;border-radius:10px;padding:12px;margin-bottom:14px}
+.shop b{font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px}
+th,td{border-bottom:1px solid #e2e9ec;padding:8px 4px;text-align:left}
+th{color:#6c7d87;font-size:10px;text-transform:uppercase}
+.num{text-align:right}
+.totals{border-top:2px solid #142b3b;padding-top:10px}
+.totals div{display:flex;justify-content:space-between;margin:5px 0;font-size:12px}
+.credit{color:#b74747;font-weight:700}
+.thanks{margin-top:16px;text-align:center;font-size:11px;color:#6c7d87;border-top:1px dashed #dfe7ea;padding-top:12px}
+.noprint{max-width:420px;margin:0 auto 14px}
+@media print{.noprint{display:none}body{margin:0;background:#fff}}</style></head><body>
+<div class="noprint"><button onclick="window.print()" style="background:#147d78;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer">🖨 Print / Save PDF</button></div>
+<div class="card">
+<div class="brand"><div class="logo">M</div><div><h1>MS GOODS</h1><small>SALES RECEIPT</small></div></div>
+<div class="meta"><span>Receipt #${escapeHtml(String(sale.id).slice(-6).toUpperCase())}</span><span>${dateText(sale.date)} · ${timeText(sale.createdAt)}</span></div>
+<div class="shop"><b>${escapeHtml(sale.shopName)}</b><br><small>${escapeHtml(shopObj?.meta || 'Customer')}</small>${mapsUrl ? `<br><a href="${mapsUrl}" style="color:#147d78;font-size:11px">📍 View location on map</a>` : ''}</div>
+<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+<tbody><tr><td>${escapeHtml(sale.productName || state.settings.productName)}</td><td class="num">${sale.quantity}</td><td class="num">${Number(sale.unitPrice).toFixed(2)}</td><td class="num">${Number(sale.totalAmount).toFixed(2)}</td></tr></tbody></table>
+<div class="totals">
+<div><span>Total sale value</span><b>Rs. ${Number(sale.totalAmount).toFixed(2)}</b></div>
+<div><span>Cash received</span><b>Rs. ${Number(sale.cashAmount).toFixed(2)}</b></div>
+<div class="credit"><span>Balance / Udhaar</span><b>Rs. ${Number(sale.creditAmount).toFixed(2)}</b></div>
+${bal ? `<div><span>Account outstanding (total)</span><b>Rs. ${bal.outstanding.toFixed(2)}</b></div>` : ''}
+</div>
+${sale.note ? `<p style="font-size:11px;color:#6c7d87"><b>Note:</b> ${escapeHtml(sale.note)}</p>` : ''}
+<div class="thanks">Shukriya! — ${escapeHtml(state.settings.salesmanName)}<br><small>${escapeHtml(state.settings.deviceName)} · ${escapeHtml(state.settings.productName)}</small></div>
+</div></body></html>`;
+}
+$('detailReceiptBtn')?.addEventListener('click', () => {
+  const sale = state.sales.find(x => x.id === currentDetailSaleId); if (!sale) return;
+  downloadForSalesman(buildReceiptHtml(sale), `Receipt-${safeFilePart(sale.shopName)}-${sale.date}.html`, 'text/html;charset=utf-8');
+  toast('Receipt created — open & Print / Save PDF.');
+});
+
+/* ---------- Custom selection export ---------- */
+function getSelectedExportFiles(range) {
   const data = getDatasetByRange(range);
   const lines = getSupplierOrdersData(range);
   const rangeTag = isSessionRange(range) ? `Session-${getSessionId(range).slice(-6)}` : (range === 'ALL' ? `Full-${today()}` : (range === 'NONE' ? 'None' : range));
-  const session = isSessionRange(range) ? (state.sessions.find(s => s.id === getSessionId(range)) || null) : (range !== 'ALL' && range !== 'NONE' ? (state.sessions.find(s => s.date === range) || null) : null);
-  const jsonPayload = buildExport(session);
-  const shopCsv = toCsv([
-    ['Shop Name', 'Area/Meta', 'Packs', 'Sales Value', 'Cash Sales', 'Credit Given', 'Collections', 'Cash Total', 'Outstanding Balance'],
-    ...data.shopRows.map(r => [r.shopName, r.meta, r.packs, r.salesValue.toFixed(2), r.cashSales.toFixed(2), r.creditGiven.toFixed(2), r.collections.toFixed(2), r.netCash.toFixed(2), r.balance.toFixed(2)])
-  ]);
-  const salesCsv = toCsv([
+  const session = isSessionRange(range) ? (state.sessions.find(s => s.id === getSessionId(range)) || null)
+    : (range !== 'ALL' && range !== 'NONE' ? (state.sessions.find(s => s.date === range) || null) : null);
+  const out = [];
+  if ($('expSalesCsv')?.checked) out.push({ name: `Sales-${rangeTag}.csv`, mime: 'text/csv;charset=utf-8', content: '\uFEFF' + toCsv([
     ['Date', 'Time', 'Shop', 'Product', 'Packs', 'Rate', 'Total', 'Cash', 'Credit', 'Payment Type', 'Note', 'Latitude', 'Longitude', 'Maps Link'],
     ...data.sales.map(s => [s.date, timeText(s.createdAt), s.shopName, s.productName || state.settings.productName, s.quantity, Number(s.unitPrice).toFixed(2), Number(s.totalAmount).toFixed(2), Number(s.cashAmount).toFixed(2), Number(s.creditAmount).toFixed(2), s.paymentType, s.note || '', s.latitude || '', s.longitude || '', mapsLinkFor(s.latitude, s.longitude) || ''])
-  ]);
-  const expCsv = toCsv([
+  ]) });
+  if ($('expShopCsv')?.checked) out.push({ name: `Shop-Ledger-${rangeTag}.csv`, mime: 'text/csv;charset=utf-8', content: '\uFEFF' + toCsv([
+    ['Shop Name', 'Area/Meta', 'Packs', 'Sales Value', 'Cash Sales', 'Credit Given', 'Collections', 'Cash Total', 'Outstanding Balance'],
+    ...data.shopRows.map(r => [r.shopName, r.meta, r.packs, r.salesValue.toFixed(2), r.cashSales.toFixed(2), r.creditGiven.toFixed(2), r.collections.toFixed(2), r.netCash.toFixed(2), r.balance.toFixed(2)])
+  ]) });
+  if ($('expExpCsv')?.checked) out.push({ name: `Expenses-${rangeTag}.csv`, mime: 'text/csv;charset=utf-8', content: '\uFEFF' + toCsv([
     ['Date', 'Time', 'Category', 'Description', 'Amount'],
     ...data.expenses.map(e => [e.date, timeText(e.createdAt), e.category, e.description || '', Number(e.amount).toFixed(2)])
-  ]);
-  const ordCsv = toCsv([
+  ]) });
+  if ($('expOrdCsv')?.checked) out.push({ name: `Orders-${rangeTag}.csv`, mime: 'text/csv;charset=utf-8', content: '\uFEFF' + toCsv([
     ['Date', 'Time', 'Type', 'Shop', 'Product', 'Packs', 'Agreed Rate', 'Total', 'Note', 'Location', 'Maps Link'],
     ...lines.map(l => [l.date, l.time || '', l.source, l.shopName, l.product, l.packs, l.rate.toFixed(2), l.total.toFixed(2), l.note, l.location, l.mapsLink])
-  ]);
-  const supplierHtml = buildSupplierSheetHtml(range, lines);
-  const malikHtml = buildMalikReportHtml(data);
-  return {
-    json: JSON.stringify(jsonPayload, null, 2),
-    shopCsv: '\uFEFF' + shopCsv,
-    salesCsv: '\uFEFF' + salesCsv,
-    expCsv: '\uFEFF' + expCsv,
-    ordCsv: '\uFEFF' + ordCsv,
-    supplierHtml,
-    malikHtml,
-    rangeTag
-  };
+  ]) });
+  if ($('expSupplier')?.checked) out.push({ name: `Supplier-Sheet-${rangeTag}.html`, mime: 'text/html;charset=utf-8', content: buildSupplierSheetHtml(range, lines) });
+  if ($('expMalik')?.checked) out.push({ name: `Malik-Report-${rangeTag}.html`, mime: 'text/html;charset=utf-8', content: buildMalikReportHtml(data) });
+  if ($('expJson')?.checked) out.push({ name: `Sales-Data-${rangeTag}.json`, mime: 'application/json', content: JSON.stringify(buildExport(session), null, 2) });
+  return out;
 }
-
-async function saveFilesToSalesmanFolder(filesObj) {
+$('downloadSelectedBtn')?.addEventListener('click', () => {
+  const range = $('reportRangeSelect')?.value || 'ALL';
+  const files = getSelectedExportFiles(range);
+  if (!files.length) return toast('Pehle kam az kam ek file select karein.', true);
+  files.forEach(f => downloadForSalesman(f.content, f.name, f.mime));
+  toast(`${files.length} file(s) downloaded — sirf aap ki choice ka data.`);
+});
+$('saveSelectedToFolderBtn')?.addEventListener('click', async () => {
+  const range = $('reportRangeSelect')?.value || 'ALL';
+  const files = getSelectedExportFiles(range);
+  if (!files.length) return toast('Pehle kam az kam ek file select karein.', true);
   const safeNm = safeFilePart(state.settings.salesmanName || 'Salesman');
   const folderName = `Salesman-${safeNm}`;
-  const rangeTag = filesObj.rangeTag;
   if ('showDirectoryPicker' in window) {
     try {
       const rootHandle = await window.showDirectoryPicker({ id: 'salesman-exports', mode: 'readwrite' });
       const dirHandle = await rootHandle.getDirectoryHandle(folderName, { create: true });
-      const writeFile = async (name, content, mime) => {
-        const fh = await dirHandle.getFileHandle(name, { create: true });
+      for (const f of files) {
+        const fh = await dirHandle.getFileHandle(f.name, { create: true });
         const w = await fh.createWritable();
-        await w.write(new Blob([content], { type: mime }));
+        await w.write(new Blob([f.content], { type: f.mime }));
         await w.close();
-      };
-      await writeFile(`Sales-Data-${rangeTag}.json`, filesObj.json, 'application/json');
-      await writeFile(`Sales-${rangeTag}.csv`, filesObj.salesCsv, 'text/csv');
-      await writeFile(`Shop-Ledger-${rangeTag}.csv`, filesObj.shopCsv, 'text/csv');
-      await writeFile(`Expenses-${rangeTag}.csv`, filesObj.expCsv, 'text/csv');
-      await writeFile(`Orders-${rangeTag}.csv`, filesObj.ordCsv, 'text/csv');
-      await writeFile(`Supplier-Sheet-${rangeTag}.html`, filesObj.supplierHtml, 'text/html');
-      await writeFile(`Malik-Report-${rangeTag}.html`, filesObj.malikHtml, 'text/html');
-      toast(`Saved inside folder "${folderName}" (Sales data + CSVs + Reports).`);
+      }
+      toast(`${files.length} file(s) "${folderName}" folder me save ho gayi.`);
       return;
     } catch (e) {
       if (e && e.name === 'AbortError') return toast('Folder selection cancelled.', true);
     }
   }
-  downloadForSalesman(filesObj.json, `Sales-Data-${rangeTag}.json`, 'application/json');
-  downloadForSalesman(filesObj.salesCsv, `Sales-${rangeTag}.csv`, 'text/csv');
-  downloadForSalesman(filesObj.shopCsv, `Shop-Ledger-${rangeTag}.csv`, 'text/csv');
-  downloadForSalesman(filesObj.expCsv, `Expenses-${rangeTag}.csv`, 'text/csv');
-  downloadForSalesman(filesObj.ordCsv, `Orders-${rangeTag}.csv`, 'text/csv');
-  downloadForSalesman(filesObj.supplierHtml, `Supplier-Sheet-${rangeTag}.html`, 'text/html');
-  downloadForSalesman(filesObj.malikHtml, `Malik-Report-${rangeTag}.html`, 'text/html');
-  toast('Folder API supported nahi; files Salesman-Name prefix ke sath download ho gayi.');
-}
-
-$('saveAllToFolderBtn')?.addEventListener('click', async () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const files = getAllExportFiles(range);
-  await saveFilesToSalesmanFolder(files);
-});
-$('downloadSupplierReportBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  downloadForSalesman(buildSupplierSheetHtml(range, getSupplierOrdersData(range)), `Supplier-Sheet-${range === 'ALL' ? today() : range}.html`, 'text/html;charset=utf-8');
-  toast('Supplier sheet downloaded.');
-});
-$('downloadSupplierCsvBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const lines = getSupplierOrdersData(range);
-  const csv = toCsv([
-    ['Date', 'Time', 'Type', 'Shop', 'Meta', 'Product', 'Packs', 'Agreed Rate', 'Total Price', 'Note', 'Location', 'Maps Link'],
-    ...lines.map(l => [l.date, l.time || '', l.source, l.shopName, l.meta, l.product, l.packs, l.rate.toFixed(2), l.total.toFixed(2), l.note, l.location, l.mapsLink])
-  ]);
-  downloadForSalesman('\uFEFF' + csv, `Supplier-Orders-${range === 'ALL' ? today() : range}.csv`, 'text/csv;charset=utf-8');
-  toast('Supplier CSV downloaded.');
-});
-$('downloadMalikJsonBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const session = isSessionRange(range) ? (state.sessions.find(s => s.id === getSessionId(range)) || null) : (range === 'ALL' || range === 'NONE' ? null : (state.sessions.find(s => s.date === range) || null));
-  downloadForSalesman(JSON.stringify(buildExport(session), null, 2), `Malik-Full-${range === 'ALL' ? today() : range}.json`, 'application/json');
-  toast('Malik JSON downloaded.');
-});
-$('downloadMalikReportBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  downloadForSalesman(buildMalikReportHtml(getDatasetByRange(range)), `Malik-Report-${range === 'ALL' ? today() : range}.html`, 'text/html;charset=utf-8');
-  toast('Full report downloaded.');
-});
-$('downloadShopCsvBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const d = getDatasetByRange(range);
-  const csv = toCsv([['Shop', 'Meta', 'Packs', 'Sales', 'Cash', 'Credit', 'Collections', 'Cash Total', 'Balance'], ...d.shopRows.map(r => [r.shopName, r.meta, r.packs, r.salesValue.toFixed(2), r.cashSales.toFixed(2), r.creditGiven.toFixed(2), r.collections.toFixed(2), r.netCash.toFixed(2), r.balance.toFixed(2)])]);
-  downloadForSalesman('\uFEFF' + csv, `Shop-Ledger-${today()}.csv`, 'text/csv;charset=utf-8');
-  toast('Shop ledger CSV downloaded.');
-});
-$('downloadSalesCsvBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const d = getDatasetByRange(range);
-  const csv = toCsv([['Date', 'Time', 'Shop', 'Product', 'Packs', 'Rate', 'Total', 'Cash', 'Credit', 'Type', 'Note', 'Lat', 'Lng', 'Maps'], ...d.sales.map(s => [s.date, timeText(s.createdAt), s.shopName, s.productName || state.settings.productName, s.quantity, Number(s.unitPrice).toFixed(2), Number(s.totalAmount).toFixed(2), Number(s.cashAmount).toFixed(2), Number(s.creditAmount).toFixed(2), s.paymentType, s.note || '', s.latitude || '', s.longitude || '', mapsLinkFor(s.latitude, s.longitude) || ''])]);
-  downloadForSalesman('\uFEFF' + csv, `Sales-${today()}.csv`, 'text/csv;charset=utf-8');
-  toast('Sales CSV downloaded.');
-});
-$('downloadExpensesCsvBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const d = getDatasetByRange(range);
-  const csv = toCsv([['Date', 'Time', 'Category', 'Description', 'Amount'], ...d.expenses.map(e => [e.date, timeText(e.createdAt), e.category, e.description || '', Number(e.amount).toFixed(2)])]);
-  downloadForSalesman('\uFEFF' + csv, `Expenses-${today()}.csv`, 'text/csv;charset=utf-8');
-  toast('Expenses CSV downloaded.');
-});
-$('downloadOrdersCsvBtn')?.addEventListener('click', () => {
-  const range = $('reportRangeSelect')?.value || 'ALL';
-  const lines = getSupplierOrdersData(range);
-  const csv = toCsv([['Date', 'Time', 'Type', 'Shop', 'Product', 'Packs', 'Rate', 'Total', 'Note', 'Location', 'Maps'], ...lines.map(l => [l.date, l.time || '', l.source, l.shopName, l.product, l.packs, l.rate.toFixed(2), l.total.toFixed(2), l.note, l.location, l.mapsLink])]);
-  downloadForSalesman('\uFEFF' + csv, `Orders-${today()}.csv`, 'text/csv;charset=utf-8');
-  toast('Orders CSV downloaded.');
+  files.forEach(f => downloadForSalesman(f.content, f.name, f.mime));
+  toast('Folder API supported nahi; selected files download ho gayi.');
 });
 
 /* ---------- Import JSON ---------- */
