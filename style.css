@@ -90,10 +90,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple
 .order-banner{background:var(--amberbg);color:var(--amber);border:1px solid #f0d7b0;border-radius:10px;padding:10px 13px;font-size:11.5px;font-weight:700;margin-bottom:12px}
 .sales-filter-bar{display:flex;gap:8px;align-items:center}
 .sales-filter-bar select{flex:1;border:1px solid #d9e3e7;border-radius:8px;padding:8px 10px;font-size:11.5px;font-weight:700;background:#f6fafa;color:var(--navy);outline:none}
-.export-checks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
-.export-checks label{display:flex;align-items:center;gap:8px;background:#f7fafb;border:1px solid #e2e9ec;border-radius:9px;padding:10px 11px;font-size:11px;font-weight:700;color:var(--navy);cursor:pointer;text-transform:none;letter-spacing:0;margin:0}
-.export-checks input{width:17px;height:17px;accent-color:var(--teal);flex-shrink:0}
-.export-checks label:has(input:checked){border-color:#bfe0dc;background:#f0faf8}
 .collapsible{padding:0}
 .collapsible summary{padding:14px 15px;cursor:pointer;font-size:12.5px;font-weight:800;color:var(--navy);list-style:none;display:flex;justify-content:space-between;align-items:center}
 .collapsible summary::-webkit-details-marker{display:none}
@@ -111,5 +107,5 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .tiny-note{font-size:9.5px;color:var(--muted);line-height:1.55;margin:8px 0 0}
 .hidden{display:none!important}.spacer-8{height:8px}
-@media(max-width:370px){.mobile-main{padding-left:10px;padding-right:10px}.mobile-metrics strong{font-size:15px}.quick-grid{gap:7px}.bottom-nav button{min-width:52px}.export-checks{grid-template-columns:1fr}}
+@media(max-width:370px){.mobile-main{padding-left:10px;padding-right:10px}.mobile-metrics strong{font-size:15px}.quick-grid{gap:7px}.bottom-nav button{min-width:52px}}
 @media(min-width:560px){.mobile-metrics{grid-template-columns:repeat(4,1fr)}.mobile-metrics strong{font-size:15px}}
