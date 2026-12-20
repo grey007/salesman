@@ -1,5 +1,5 @@
 'use strict';
-/* MS Goods — Salesman PWA (v7) — Single clean copy */
+/* MS Goods — Salesman PWA (v8) — Single clean copy */
 const $ = id => document.getElementById(id);
 const localDateStr = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,7 +26,6 @@ let db, receivedManually = false, toastTimer;
 let currentDetailSaleId = null, currentDetailOrderId = null;
 let currentDetailPaymentId = null, currentDetailExpenseId = null, currentDetailShopId = null;
 let editingOrderId = null;
-let salesmanDirHandle = null;
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
