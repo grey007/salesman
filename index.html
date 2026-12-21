@@ -177,6 +177,7 @@
 <div id="saleDetailBody" class="surface"></div>
 <div class="surface" id="detailLocationCard"></div>
 <div class="surface">
+<button type="button" id="detailReceiptBtn" class="outline-btn" style="width:100%; margin-bottom:10px;">🧾 Print / Save Receipt (PDF)</button>
 <div class="button-row" style="display:flex; gap:10px;">
 <button type="button" id="detailEditBtn" class="primary-btn" style="flex:1">Edit Sale</button>
 <button type="button" id="detailDeleteBtn" class="secondary-btn" style="flex:1; background:var(--red)">Delete Sale</button>
@@ -248,7 +249,8 @@
 <div id="orderDetailLocationCard" class="surface"></div>
 <div class="surface">
 <div class="button-row" style="display:flex; flex-direction:column; gap:8px;">
-<button type="button" id="orderDetailDeliverBtn" class="primary-btn">Deliver / Convert to Sale</button>
+<button type="button" id="orderDetailBillBtn" class="primary-btn">📄 Print Order Bill (PDF)</button>
+<button type="button" id="orderDetailDeliverBtn" class="outline-btn">Deliver / Convert to Sale</button>
 <div style="display:flex; gap:8px;">
 <button type="button" id="orderDetailEditBtn" class="outline-btn" style="flex:1">Edit Order</button>
 <button type="button" id="orderDetailDoneBtn" class="outline-btn" style="flex:1">Mark Done</button>
@@ -337,6 +339,9 @@
 <button class="link-btn" data-screen="shops">← Shops</button>
 </div>
 <div id="shopDetailBody" class="surface"></div>
+<div class="surface">
+<button type="button" id="shopDetailStatementBtn" class="primary-btn" style="width:100%; margin-bottom:10px;">📄 Print Account Statement (PDF)</button>
+</div>
 <div class="surface"><div class="surface-heading"><h2>Sales History</h2></div><div id="shopDetailSales" class="list-stack"></div></div>
 <div class="surface"><div class="surface-heading"><h2>Collections History</h2></div><div id="shopDetailPayments" class="list-stack"></div></div>
 <div class="surface"><div class="surface-heading"><h2>Orders History</h2></div><div id="shopDetailOrders" class="list-stack"></div></div>
